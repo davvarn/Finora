@@ -103,6 +103,7 @@ class FinoraApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(sessionProvider);
     final env = ref.watch(appEnvProvider);
+    final hasCompletedOnboarding = ref.watch(onboardingCompletedProvider);
     final cfg = ref.watch(configProvider);
     final local = ref.watch(localSettingsProvider);
 
@@ -133,13 +134,12 @@ class FinoraApp extends ConsumerWidget {
       home: FinoraIntroOverlay(
         appName: appTitle,
         accent: accent,
-        child: _resolveHome(session, env),
+        child: _resolveHome(session, env, hasCompletedOnboarding),
       ),
     );
   }
 
-  Widget _resolveHome(SessionState session, AppEnv env) {
-    final hasCompletedOnboarding = env.prefs.getBool('has_completed_onboarding') ?? false;
+  Widget _resolveHome(SessionState session, AppEnv env, bool hasCompletedOnboarding) {
     final isExistingInstall = env.prefs.containsKey('session') ||
         env.prefs.containsKey('session.v2') ||
         env.prefs.containsKey('server_url') ||

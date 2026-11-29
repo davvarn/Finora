@@ -29,6 +29,23 @@ class AppEnv {
 
 final appEnvProvider = Provider<AppEnv>((ref) => throw UnimplementedError('override in main'));
 
+/// Reactive provider tracking whether first-time onboarding has been completed.
+class OnboardingCompletedNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final prefs = ref.watch(appEnvProvider).prefs;
+    return prefs.getBool('has_completed_onboarding') ?? false;
+  }
+
+  Future<void> complete() async {
+    await ref.read(appEnvProvider).prefs.setBool('has_completed_onboarding', true);
+    state = true;
+  }
+}
+
+final onboardingCompletedProvider =
+    NotifierProvider<OnboardingCompletedNotifier, bool>(OnboardingCompletedNotifier.new);
+
 // ------------------------------------------------------------------ Session
 
 // ------------------------------------------------------------------ Profiles & Session

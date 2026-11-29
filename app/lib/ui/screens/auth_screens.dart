@@ -158,7 +158,14 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       }
     }
 
-    if (candidateSet.isEmpty) return;
+    if (candidateSet.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _error = 'Please enter a Jellyfin server address (e.g. http://192.168.1.100:8096)';
+        });
+      }
+      return;
+    }
 
     setState(() {
       _busy = true;
@@ -194,6 +201,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     try {
       final winner = await completer.future;
       if (mounted) {
+        setState(() => _busy = false);
         ref.read(sessionProvider.notifier).setServer(winner.url, winner.info['ServerName'] as String?);
       }
       return;
@@ -211,6 +219,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
       try {
         final info = await c.publicSystemInfo(timeout: const Duration(seconds: 4));
         if (mounted) {
+          setState(() => _busy = false);
           ref.read(sessionProvider.notifier).setServer(testUrl, info['ServerName'] as String?);
         }
         return;
@@ -221,6 +230,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
 
     if (mounted) {
       setState(() {
+        _busy = false;
         _error = 'Could not reach server.\nTried: ${urls.join(", ")}\n$lastError';
       });
     }

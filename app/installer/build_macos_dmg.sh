@@ -20,8 +20,8 @@ if [ ! -d "$APP_BUNDLE" ]; then
   exit 1
 fi
 
-# Ad-hoc codesign so macOS Gatekeeper allows running locally
-codesign --force --deep --sign - "$APP_BUNDLE" || true
+# Ad-hoc codesign preserving Release.entitlements (network.client) so macOS allows outgoing connections
+codesign --force --deep --entitlements "$APP_DIR/macos/Runner/Release.entitlements" --sign - "$APP_BUNDLE" || true
 
 STAGING_DIR="$(mktemp -d)"
 cp -R "$APP_BUNDLE" "$STAGING_DIR/Finora.app"

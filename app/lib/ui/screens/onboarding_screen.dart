@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/localization.dart';
 import '../../core/session.dart';
@@ -31,11 +30,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   ];
 
   Future<void> _completeOnboarding() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('has_completed_onboarding', true);
-    if (!mounted) return;
-    // Trigger FinoraApp._resolveHome rebuild cleanly without stacking duplicate routes.
-    ref.invalidate(sessionProvider);
+    await ref.read(onboardingCompletedProvider.notifier).complete();
   }
 
   void _nextStep() {
