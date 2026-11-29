@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="outerBase" x1="140" y1="160" x2="880" y2="680" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C85BFF"/>
+      <stop offset="32%" stop-color="#7B2FF7"/>
+      <stop offset="68%" stop-color="#2684FF"/>
+      <stop offset="100%" stop-color="#1A32B8"/>
+    </linearGradient>
+
+    <linearGradient id="crownFacet" x1="210" y1="95" x2="640" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EE8BFF"/>
+      <stop offset="45%" stop-color="#B958FF"/>
+      <stop offset="100%" stop-color="#6B7CFF" stop-opacity="0.22"/>
+    </linearGradient>
+
+    <linearGradient id="upperPrism" x1="320" y1="240" x2="884" y2="508" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8B6BFF" stop-opacity="0.35"/>
+      <stop offset="50%" stop-color="#4CC9F0"/>
+      <stop offset="86%" stop-color="#5DF2FF"/>
+      <stop offset="100%" stop-color="#80F8FF"/>
+    </linearGradient>
+
+    <linearGradient id="lowerPrism" x1="884" y1="514" x2="290" y2="880" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2388FF"/>
+      <stop offset="45%" stop-color="#1B4DE0"/>
+      <stop offset="85%" stop-color="#1E1FA8"/>
+      <stop offset="100%" stop-color="#4A25C4"/>
+    </linearGradient>
+
+    <linearGradient id="leftSpine" x1="145" y1="130" x2="340" y2="890" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E58CFF" stop-opacity="0.92"/>
+      <stop offset="38%" stop-color="#9038F5" stop-opacity="0.88"/>
+      <stop offset="78%" stop-color="#6528E0" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#3C29B8" stop-opacity="0.95"/>
+    </linearGradient>
+
+    <linearGradient id="cyanWave" x1="360" y1="860" x2="760" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2D46D6" stop-opacity="0.0"/>
+      <stop offset="45%" stop-color="#2693FF" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#66F4FF" stop-opacity="0.90"/>
+    </linearGradient>
+
+    <linearGradient id="rimHighlight" x1="150" y1="110" x2="875" y2="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5D0FE" stop-opacity="0.65"/>
+      <stop offset="40%" stop-color="#C084FC" stop-opacity="0.30"/>
+      <stop offset="78%" stop-color="#67E8F9" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#2563EB" stop-opacity="0.25"/>
+    </linearGradient>
+
+    <linearGradient id="midUpper" x1="285" y1="295" x2="670" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C970FF"/>
+      <stop offset="42%" stop-color="#7E42F5"/>
+      <stop offset="82%" stop-color="#35D6FA"/>
+      <stop offset="100%" stop-color="#6BF7FF"/>
+    </linearGradient>
+    <linearGradient id="midLower" x1="285" y1="720" x2="670" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6B2CF5"/>
+      <stop offset="48%" stop-color="#4338CA"/>
+      <stop offset="85%" stop-color="#1E88F7"/>
+      <stop offset="100%" stop-color="#2CB8FF"/>
+    </linearGradient>
+
+    <linearGradient id="innerUpper" x1="375" y1="400" x2="565" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CF7BFF"/>
+      <stop offset="48%" stop-color="#7C4DFF"/>
+      <stop offset="100%" stop-color="#5CF6FF"/>
+    </linearGradient>
+    <linearGradient id="innerLower" x1="375" y1="624" x2="565" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6A2EF5"/>
+      <stop offset="55%" stop-color="#3B47E8"/>
+      <stop offset="100%" stop-color="#22B8FF"/>
+    </linearGradient>
+
+    <clipPath id="clipOuter">
+      <path d="M 161.76,232.16 C 173.07,142.78 228.36,110.40 307.27,146.95 C 470.32,222.48 627.85,317.63 770.59,426.79 C 839.66,479.62 839.66,544.38 770.59,597.21 C 627.85,706.37 470.32,801.52 307.27,877.05 C 228.36,913.60 173.07,881.22 161.76,791.84 C 138.40,607.15 138.40,416.85 161.76,232.16 Z"/>
+    </clipPath>
+    <clipPath id="clipMid">
+      <path d="M 301.24,337.28 C 304.19,306.73 321.67,296.11 347.23,309.35 C 443.71,359.31 538.12,418.72 624.91,484.07 C 647.91,501.39 647.91,522.61 624.91,539.93 C 538.12,605.28 443.71,664.69 347.23,714.65 C 321.67,727.89 304.19,717.27 301.24,686.72 C 290.10,571.40 290.10,452.60 301.24,337.28 Z"/>
+    </clipPath>
+    <clipPath id="clipInner">
+      <path d="M 386.35,424.52 C 387.37,411.80 394.41,407.47 404.87,413.13 C 452.33,438.82 499.15,468.56 542.57,500.61 C 552.14,507.67 552.14,516.33 542.57,523.39 C 499.15,555.44 452.33,585.18 404.87,610.87 C 394.41,616.53 387.37,612.20 386.35,599.48 C 381.70,541.74 381.70,482.26 386.35,424.52 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- 1. OUTER CRYSTALLINE PLAY BODY (all strokes clipped cleanly inside clipOuter) -->
+  <g clip-path="url(#clipOuter)">
+    <rect x="100" y="60" width="820" height="904" fill="url(#outerBase)"/>
+    <path d="M 420,512 L 910,512 L 910,960 L 180,960 C 260,790 350,640 420,512 Z" fill="url(#lowerPrism)"/>
+    <path d="M 270,250 C 440,210 660,300 905,512 L 420,512 C 365,410 315,320 270,250 Z" fill="url(#upperPrism)"/>
+    <path d="M 185,80 L 660,260 C 520,235 375,235 272,258 L 185,80 Z" fill="url(#crownFacet)"/>
+    <path d="M 110,90 L 222,102 C 194,340 250,565 308,745 L 225,930 L 110,930 Z" fill="url(#leftSpine)"/>
+    <path d="M 330,920 C 445,740 535,610 675,512 C 580,660 495,805 425,925 Z" fill="url(#cyanWave)"/>
+    <path d="M 210,115 C 420,175 665,305 865,478 C 675,335 430,215 220,152 Z" fill="#FFFFFF" fill-opacity="0.22"/>
+    <path d="M 176,185 C 156,390 175,635 232,825 C 194,635 178,395 196,195 Z" fill="#F5D0FE" fill-opacity="0.45"/>
+    <path d="M 161.76,232.16 C 173.07,142.78 228.36,110.40 307.27,146.95 C 470.32,222.48 627.85,317.63 770.59,426.79 C 839.66,479.62 839.66,544.38 770.59,597.21 C 627.85,706.37 470.32,801.52 307.27,877.05 C 228.36,913.60 173.07,881.22 161.76,791.84 C 138.40,607.15 138.40,416.85 161.76,232.16 Z" fill="none" stroke="url(#rimHighlight)" stroke-width="8"/>
+  </g>
+
+  <!-- 2. OUTER DARK CHANNEL -->
+  <path d="M 261.14,302.24 C 265.39,261.17 289.20,246.78 323.78,264.37 C 440.36,323.66 554.06,394.98 658.18,474.13 C 689.07,497.61 689.07,526.39 658.18,549.87 C 554.06,629.02 440.36,700.34 323.78,759.63 C 289.20,777.22 265.39,762.83 261.14,721.76 C 246.82,583.32 246.82,440.68 261.14,302.24 Z" fill="#05060C"/>
+
+  <!-- 3. MIDDLE CRYSTALLINE RING -->
+  <g clip-path="url(#clipMid)">
+    <rect x="260" y="250" width="440" height="262" fill="url(#midUpper)"/>
+    <rect x="260" y="512" width="440" height="262" fill="url(#midLower)"/>
+    <path d="M 275,280 L 334,328 L 334,696 L 275,744 Z" fill="#E9D5FF" fill-opacity="0.24"/>
+    <path d="M 301.24,337.28 C 304.19,306.73 321.67,296.11 347.23,309.35 C 443.71,359.31 538.12,418.72 624.91,484.07 C 647.91,501.39 647.91,522.61 624.91,539.93 C 538.12,605.28 443.71,664.69 347.23,714.65 C 321.67,727.89 304.19,717.27 301.24,686.72 C 290.10,571.40 290.10,452.60 301.24,337.28 Z" fill="none" stroke="#7DD3FC" stroke-opacity="0.32" stroke-width="4"/>
+  </g>
+
+  <!-- 4. INNER DARK CHANNEL -->
+  <path d="M 355.38,392.00 C 357.00,373.40 367.40,367.02 382.74,375.21 C 448.05,410.07 512.25,450.87 571.54,495.21 C 585.47,505.62 585.47,518.38 571.54,528.79 C 512.25,573.13 448.05,613.93 382.74,648.79 C 367.40,656.98 357.00,650.60 355.38,632.00 C 348.46,552.80 348.46,471.20 355.38,392.00 Z" fill="#05060C"/>
+
+  <!-- 5. INNER CORE PLAY RING -->
+  <g clip-path="url(#clipInner)">
+    <rect x="360" y="380" width="225" height="132" fill="url(#innerUpper)"/>
+    <rect x="360" y="512" width="225" height="132" fill="url(#innerLower)"/>
+    <path d="M 372,395 L 408,425 L 408,599 L 372,629 Z" fill="#F3E8FF" fill-opacity="0.26"/>
+    <path d="M 386.35,424.52 C 387.37,411.80 394.41,407.47 404.87,413.13 C 452.33,438.82 499.15,468.56 542.57,500.61 C 552.14,507.67 552.14,516.33 542.57,523.39 C 499.15,555.44 452.33,585.18 404.87,610.87 C 394.41,616.53 387.37,612.20 386.35,599.48 C 381.70,541.74 381.70,482.26 386.35,424.52 Z" fill="none" stroke="#67E8F9" stroke-opacity="0.38" stroke-width="3.5"/>
+  </g>
+
+  <!-- 6. CENTER PLAY VOID -->
+  <path d="M 423.32,463.86 C 423.74,457.75 427.02,455.70 431.95,458.47 C 457.55,472.88 482.95,489.25 506.65,506.61 C 511.21,509.95 511.21,514.05 506.65,517.39 C 482.95,534.75 457.55,551.12 431.95,565.53 C 427.02,568.30 423.74,566.25 423.32,560.14 C 421.13,528.37 421.13,495.63 423.32,463.86 Z" fill="#05060C"/>
+</svg>

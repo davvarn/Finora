@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JellyEnhanced Configuration</title>
+</head>
+<body>
+<div id="JellyEnhancedConfigPage" data-role="page" class="page type-interior pluginConfigurationPage withTabs" data-helpurl="">
+    <div data-role="content">
+        <div class="content-primary">
+            <form id="JellyEnhancedConfigForm">
+                <div class="verticalSection">
+                    <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">JellyEnhanced — Server Customization & Sync</h2>
+                    </div>
+                    <p class="fieldDescription">
+                        Configure branding, Netflix-style home rows, subtitle defaults, and announcements for all connected JellyEnhanced Android & Android TV clients.
+                    </p>
+                </div>
+
+                <!-- Branding Section -->
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Branding & Appearance</h3>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="txtAppName" label="Client App Name" />
+                        <div class="fieldDescription">The title displayed in the app header and home screen (default: JellyEnhanced).</div>
+                    </div>
+                    <div class="inputContainer">
+                        <label class="inputLabel" for="txtAccentColor">Theme Accent Color</label>
+                        <div class="flex align-items-center" style="gap: 10px;">
+                            <input is="emby-input" type="text" id="txtAccentColor" style="flex: 1;" placeholder="#E50914" />
+                            <input type="color" id="pickerAccentColor" style="height: 38px; width: 48px; border: none; cursor: pointer; border-radius: 4px;" />
+                        </div>
+                        <div class="fieldDescription">Primary branding accent color (Netflix red: #E50914, Plex yellow: #E5A00D).</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="txtLogoUrl" label="Header Logo URL (Optional)" />
+                        <div class="fieldDescription">Custom image logo to replace or augment the text app name.</div>
+                    </div>
+                </div>
+
+                <!-- Home Screen & Rows Section -->
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Home Screen Layout (Netflix Style)</h3>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="chkShowHero" />
+                            <span>Enable Billboard / Hero Showcase</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Displays large backdrop carousel at the top of the home screen.</div>
+                    </div>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="selectHeroSource">Hero Source</label>
+                        <select is="emby-select" id="selectHeroSource">
+                            <option value="latest">Recently Added Items</option>
+                            <option value="resume">Continue Watching</option>
+                            <option value="favorites">Favorite Items</option>
+                            <option value="random">Random Discovery</option>
+                        </select>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="number" id="numHeroCount" min="1" max="15" label="Hero Item Count" />
+                    </div>
+
+                    <h4 style="margin-top: 24px; margin-bottom: 8px;">Content Rows</h4>
+                    <div id="rowsContainer" style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px;"></div>
+                    <button is="emby-button" type="button" id="btnAddRow" class="raised button-accent">
+                        <span>+ Add Content Row</span>
+                    </button>
+                </div>
+
+                <!-- Subtitles & Playback Defaults -->
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Playback & Subtitle Defaults</h3>
+                    <div class="selectContainer">
+                        <label class="selectLabel" for="selectSubtitleMode">Default Subtitle Behavior</label>
+                        <select is="emby-select" id="selectSubtitleMode">
+                            <option value="default">Jellyfin Server Default</option>
+                            <option value="smart">Smart (Only show subtitles on foreign audio)</option>
+                            <option value="always">Always Turn On Subtitles</option>
+                            <option value="onlyForced">Only Forced / Translation Subtitles</option>
+                            <option value="none">Off by Default</option>
+                        </select>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="txtPreferredSubLang" label="Preferred Subtitle Language (ISO-639 2 or 3 letter code)" placeholder="e.g. en, sv, spa" />
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="txtPreferredAudioLang" label="Preferred Audio Language" placeholder="e.g. en, jpn, fra" />
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="chkAutoPlayNext" />
+                            <span>Auto-Play Next Episode</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Automatically queues and starts the next episode during credits.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="chkSkipIntro" />
+                            <span>Show "Skip Intro" & Recap Button</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Uses Jellyfin MediaSegments API for 1-tap intro skipping.</div>
+                    </div>
+                </div>
+
+                <!-- Feature Policy -->
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Client Features & Admin Policy</h3>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="chkAllowOverrides" />
+                            <span>Allow Users to Override Playback & Subtitle Preferences</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">If unchecked, the client strictly enforces the server administrator's playback policies.</div>
+                    </div>
+                    <div class="checkboxContainer">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="chkShowRatings" />
+                            <span>Show Community & Critic Ratings</span>
+                        </label>
+                    </div>
+                    <div class="checkboxContainer">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="chkShowTrailers" />
+                            <span>Show Trailers</span>
+                        </label>
+                    </div>
+                    <div class="checkboxContainer">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="chkShowCast" />
+                            <span>Show Cast & Crew</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Announcement Banner -->
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Broadcast Announcement ("What's New" Popup)</h3>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="chkAnnouncementEnabled" />
+                            <span>Enable Broadcast Announcement</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Displays a Netflix-style modal to users once when they launch the app.</div>
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="txtAnnouncementTitle" label="Announcement Title" />
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="txtAnnouncementMsg" label="Announcement Message" />
+                    </div>
+                    <div class="inputContainer">
+                        <input is="emby-input" type="text" id="txtAnnouncementImg" label="Banner Image URL (Optional)" />
+                    </div>
+                    <button is="emby-button" type="button" id="btnPublishAnnouncement" class="raised">
+                        <span>Publish As New Announcement (Regenerate ID)</span>
+                    </button>
+                    <input type="hidden" id="hdnAnnouncementId" />
+                </div>
+
+                <div style="margin-top: 30px; display: flex; gap: 10px;">
+                    <button is="emby-button" type="submit" class="raised button-submit block">
+                        <span>Save Configuration</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        (function() {
+            var pluginId = "32c256a2-cb31-41ee-b684-2a62ffb58e72";
+            var form = document.querySelector('#JellyEnhancedConfigForm');
+            var currentConfig = null;
+
+            function renderRows(rows) {
+                var container = document.querySelector('#rowsContainer');
+                container.innerHTML = '';
+                rows.forEach(function(row, idx) {
+                    var div = document.createElement('div');
+                    div.style.border = '1px solid rgba(255,255,255,0.15)';
+                    div.style.padding = '12px';
+                    div.style.borderRadius = '6px';
+                    div.style.display = 'flex';
+                    div.style.gap = '10px';
+                    div.style.alignItems = 'center';
+                    div.style.background = 'rgba(255,255,255,0.03)';
+
+                    div.innerHTML = `
+                        <input type="checkbox" class="rowEnabled" ${row.enabled ? 'checked' : ''} title="Enabled" />
+                        <input is="emby-input" type="text" class="rowTitle" value="${row.title || ''}" placeholder="Row Title" style="flex:2;" />
+                        <select is="emby-select" class="rowType" style="flex:2;">
+                            <option value="continueWatching" ${row.type === 'continueWatching' ? 'selected' : ''}>Continue Watching</option>
+                            <option value="nextUp" ${row.type === 'nextUp' ? 'selected' : ''}>Next Up</option>
+                            <option value="libraries" ${row.type === 'libraries' ? 'selected' : ''}>My Libraries</option>
+                            <option value="latestPerLibrary" ${row.type === 'latestPerLibrary' ? 'selected' : ''}>Recently Added (Per Library)</option>
+                            <option value="favorites" ${row.type === 'favorites' ? 'selected' : ''}>Favorites</option>
+                            <option value="topRated" ${row.type === 'topRated' ? 'selected' : ''}>Top Rated</option>
+                            <option value="random" ${row.type === 'random' ? 'selected' : ''}>Random Items</option>
+                        </select>
+                        <input is="emby-input" type="number" class="rowLimit" value="${row.limit || 20}" min="1" max="100" style="width:70px;" title="Limit" />
+                        <button type="button" class="btnRowDelete emby-button" style="color:#ff5555; background:transparent; border:none; cursor:pointer;">&times;</button>
+                    `;
+
+                    div.querySelector('.btnRowDelete').onclick = function() {
+                        rows.splice(idx, 1);
+                        renderRows(rows);
+                    };
+                    div.querySelector('.rowEnabled').onchange = function(e) { row.enabled = e.target.checked; };
+                    div.querySelector('.rowTitle').onchange = function(e) { row.title = e.target.value; };
+                    div.querySelector('.rowType').onchange = function(e) { row.type = e.target.value; };
+                    div.querySelector('.rowLimit').onchange = function(e) { row.limit = parseInt(e.target.value) || 20; };
+
+                    container.appendChild(div);
+                });
+            }
+
+            document.querySelector('#JellyEnhancedConfigPage').addEventListener('pageshow', function() {
+                Dashboard.showLoadingMsg();
+                ApiClient.getJSON(ApiClient.getUrl('JellyEnhanced/Config')).then(function(config) {
+                    currentConfig = config;
+                    document.querySelector('#txtAppName').value = config.branding.appName || 'JellyEnhanced';
+                    document.querySelector('#txtAccentColor').value = config.branding.accentColor || '#E50914';
+                    document.querySelector('#pickerAccentColor').value = config.branding.accentColor || '#E50914';
+                    document.querySelector('#txtLogoUrl').value = config.branding.logoUrl || '';
+
+                    document.querySelector('#chkShowHero').checked = config.home.showHero !== false;
+                    document.querySelector('#selectHeroSource').value = config.home.heroSource || 'latest';
+                    document.querySelector('#numHeroCount').value = config.home.heroItemCount || 6;
+
+                    renderRows(config.home.rows || []);
+
+                    document.querySelector('#selectSubtitleMode').value = config.playback.subtitleMode || 'default';
+                    document.querySelector('#txtPreferredSubLang').value = config.playback.preferredSubtitleLanguage || '';
+                    document.querySelector('#txtPreferredAudioLang').value = config.playback.preferredAudioLanguage || '';
+                    document.querySelector('#chkAutoPlayNext').checked = config.playback.autoPlayNextEpisode !== false;
+                    document.querySelector('#chkSkipIntro').checked = config.playback.showSkipIntro !== false;
+
+                    document.querySelector('#chkAllowOverrides').checked = config.features.allowUserOverrides !== false;
+                    document.querySelector('#chkShowRatings').checked = config.features.showRatings !== false;
+                    document.querySelector('#chkShowTrailers').checked = config.features.showTrailers !== false;
+                    document.querySelector('#chkShowCast').checked = config.features.showCastAndCrew !== false;
+
+                    document.querySelector('#chkAnnouncementEnabled').checked = !!config.announcement.enabled;
+                    document.querySelector('#txtAnnouncementTitle').value = config.announcement.title || '';
+                    document.querySelector('#txtAnnouncementMsg').value = config.announcement.message || '';
+                    document.querySelector('#txtAnnouncementImg').value = config.announcement.imageUrl || '';
+                    document.querySelector('#hdnAnnouncementId').value = config.announcement.id || '';
+
+                    Dashboard.hideLoadingMsg();
+                }).catch(function(e) {
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert({ message: 'Error loading configuration: ' + e });
+                });
+            });
+
+            document.querySelector('#pickerAccentColor').addEventListener('input', function(e) {
+                document.querySelector('#txtAccentColor').value = e.target.value.toUpperCase();
+            });
+            document.querySelector('#txtAccentColor').addEventListener('input', function(e) {
+                if (/^#[0-9A-Fa-f]{6}$/.test(e.target.value)) {
+                    document.querySelector('#pickerAccentColor').value = e.target.value;
+                }
+            });
+
+            document.querySelector('#btnAddRow').addEventListener('click', function() {
+                if (!currentConfig || !currentConfig.home) return;
+                currentConfig.home.rows.push({
+                    id: 'r_' + Date.now(),
+                    type: 'latest',
+                    title: 'New Row',
+                    enabled: true,
+                    limit: 20
+                });
+                renderRows(currentConfig.home.rows);
+            });
+
+            document.querySelector('#btnPublishAnnouncement').addEventListener('click', function() {
+                var newId = 'ann_' + Date.now();
+                document.querySelector('#hdnAnnouncementId').value = newId;
+                document.querySelector('#chkAnnouncementEnabled').checked = true;
+                Dashboard.alert({ message: 'New announcement ID generated (' + newId + '). Click "Save Configuration" to broadcast to all clients.' });
+            });
+
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+
+                var payload = {
+                    configVersion: 1,
+                    revision: Date.now(),
+                    branding: {
+                        appName: document.querySelector('#txtAppName').value.trim() || 'JellyEnhanced',
+                        accentColor: document.querySelector('#txtAccentColor').value.trim() || '#E50914',
+                        logoUrl: document.querySelector('#txtLogoUrl').value.trim(),
+                        loginBackdropUrl: ''
+                    },
+                    home: {
+                        showHero: document.querySelector('#chkShowHero').checked,
+                        heroSource: document.querySelector('#selectHeroSource').value,
+                        heroCollectionId: '',
+                        heroItemCount: parseInt(document.querySelector('#numHeroCount').value) || 6,
+                        rows: (currentConfig && currentConfig.home ? currentConfig.home.rows : [])
+                    },
+                    playback: {
+                        subtitleMode: document.querySelector('#selectSubtitleMode').value,
+                        preferredAudioLanguage: document.querySelector('#txtPreferredAudioLang').value.trim(),
+                        preferredSubtitleLanguage: document.querySelector('#txtPreferredSubLang').value.trim(),
+                        autoPlayNextEpisode: document.querySelector('#chkAutoPlayNext').checked,
+                        nextEpisodeCountdownSeconds: 10,
+                        maxStreamingBitrateMbps: 0,
+                        showSkipIntro: document.querySelector('#chkSkipIntro').checked
+                    },
+                    features: {
+                        allowUserOverrides: document.querySelector('#chkAllowOverrides').checked,
+                        showRatings: document.querySelector('#chkShowRatings').checked,
+                        showTrailers: document.querySelector('#chkShowTrailers').checked,
+                        showCastAndCrew: document.querySelector('#chkShowCast').checked
+                    },
+                    announcement: {
+                        enabled: document.querySelector('#chkAnnouncementEnabled').checked,
+                        id: document.querySelector('#hdnAnnouncementId').value || ('ann_' + Date.now()),
+                        title: document.querySelector('#txtAnnouncementTitle').value.trim(),
+                        message: document.querySelector('#txtAnnouncementMsg').value.trim(),
+                        imageUrl: document.querySelector('#txtAnnouncementImg').value.trim()
+                    }
+                };
+
+                ApiClient.ajax({
+                    type: 'POST',
+                    url: ApiClient.getUrl('JellyEnhanced/Config'),
+                    data: JSON.stringify(payload),
+                    contentType: 'application/json'
+                }).then(function() {
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert({ message: 'Settings saved successfully. Connected clients will automatically sync with this revision.' });
+                }).catch(function(err) {
+                    Dashboard.hideLoadingMsg();
+                    Dashboard.alert({ message: 'Failed to save configuration: ' + err });
+                });
+            });
+        })();
+    </script>
+</div>
+</body>
+</html>

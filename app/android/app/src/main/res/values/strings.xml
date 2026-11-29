@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search Movies &amp; Shows</string>
+    <string name="shortcut_shows_short">TV Shows</string>
+    <string name="shortcut_shows_long">Browse TV Shows</string>
+    <string name="shortcut_movies_short">Movies</string>
+    <string name="shortcut_movies_long">Browse Movies</string>
+    <string name="shortcut_downloads_short">Downloads</string>
+    <string name="shortcut_downloads_long">Offline Downloads</string>
+</resources>

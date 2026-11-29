@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_search_short">Sök</string>
+    <string name="shortcut_search_long">Sök filmer &amp; serier</string>
+    <string name="shortcut_shows_short">Serier</string>
+    <string name="shortcut_shows_long">Utforska serier</string>
+    <string name="shortcut_movies_short">Filmer</string>
+    <string name="shortcut_movies_long">Utforska filmer</string>
+    <string name="shortcut_downloads_short">Nedladdat</string>
+    <string name="shortcut_downloads_long">Offline-nedladdningar</string>
+</resources>

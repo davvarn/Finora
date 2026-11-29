@@ -1,0 +1,29 @@
+# Root gitignore for Finora
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+dist/
+
+# Flutter / Dart build artifacts
+app/.dart_tool/
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/build/
+app/windows/flutter/ephemeral/
+app/linux/flutter/ephemeral/
+app/macos/Flutter/ephemeral/
+app/ios/Flutter/ephemeral/
+app/ios/Pods/
+app/macos/Pods/
+app/android/.gradle/
+app/android/captures/
+app/android/local.properties
+app/android/key.properties
+*.jks
+*.keystore
+
+# .NET Server Plugin build artifacts
+server-plugin/**/bin/
+server-plugin/**/obj/
+*.user
