@@ -357,10 +357,30 @@ class _DetailsBodyState extends ConsumerState<_DetailsBody> {
         if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
           final curFocus = FocusManager.instance.primaryFocus;
           if (curFocus == _playFocusNode) {
+            if (_scrollController.hasClients && _scrollController.offset > 4) {
+              _scrollController.animateTo(
+                0,
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeOutCubic,
+              );
+              return KeyEventResult.handled;
+            }
             return KeyEventResult.ignored;
           }
           final moved = curFocus?.focusInDirection(TraversalDirection.up) ?? false;
           if (moved) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted &&
+                  _playFocusNode.hasFocus &&
+                  _scrollController.hasClients &&
+                  _scrollController.offset > 4) {
+                _scrollController.animateTo(
+                  0,
+                  duration: const Duration(milliseconds: 250),
+                  curve: Curves.easeOutCubic,
+                );
+              }
+            });
             return KeyEventResult.handled;
           }
           if (_scrollController.hasClients && _scrollController.offset > 8) {

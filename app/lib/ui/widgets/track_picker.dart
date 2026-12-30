@@ -485,6 +485,8 @@ class _TvOptionSheetState<T> extends State<_TvOptionSheet<T>> {
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
+                  clipBehavior: Clip.none,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   itemCount: widget.options.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 6),
                   itemBuilder: (ctx, i) {
@@ -600,9 +602,11 @@ class TvOptionTile extends StatelessWidget {
       },
       child: AnimatedScale(
         scale: isFocused ? 1.015 : 1.0,
-        duration: const Duration(milliseconds: 120),
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
             color: isFocused
                 ? accent.withValues(alpha: 0.32)
@@ -610,7 +614,7 @@ class TvOptionTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isFocused ? Colors.white : (isSelected ? accent.withValues(alpha: 0.7) : Colors.white10),
-              width: isFocused ? 2.5 : 1.2,
+              width: 2.0,
             ),
             boxShadow: isFocused
                 ? [

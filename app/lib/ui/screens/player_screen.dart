@@ -1471,6 +1471,33 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     }
   }
 
+  Future<void> _openChaptersSheet() async {
+    if (_current.chapters.isEmpty) return;
+    String fmtCh(Duration d) {
+      final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
+      final mm = m.toString().padLeft(2, '0'), ss = s.toString().padLeft(2, '0');
+      return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
+    }
+
+    final currentCh = _findChapter(_pos);
+    final chosenIdx = await showOptionSheet<int>(
+      context,
+      title: tr(ref, 'chapters'),
+      selected: currentCh?.index ?? 0,
+      options: [
+        for (final ch in _current.chapters)
+          (
+            ch.index,
+            ch.name.isNotEmpty ? ch.name : '${tr(ref, 'chapters')} ${ch.index + 1}',
+            fmtCh(ch.startPosition),
+          ),
+      ],
+    );
+    if (chosenIdx != null && chosenIdx >= 0 && chosenIdx < _current.chapters.length) {
+      _performSeek(_current.chapters[chosenIdx].startPosition);
+    }
+  }
+
   Future<void> _openPlaybackSettingsSheet() async {
     final src = _src;
     if (src == null) return;
@@ -1546,24 +1573,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           setState(() => _videoFit = chosenFit);
         }
       } else if (choice == 'chapters') {
-        String fmtCh(Duration d) {
-          final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
-          final mm = m.toString().padLeft(2, '0'), ss = s.toString().padLeft(2, '0');
-          return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
-        }
-        final currentCh = _findChapter(_pos);
-        final chosenIdx = await showOptionSheet<int>(
-          context,
-          title: tr(ref, 'chapters'),
-          selected: currentCh?.index ?? 0,
-          options: [
-            for (final ch in item.chapters)
-              (ch.index, ch.name, fmtCh(ch.startPosition)),
-          ],
-        );
-        if (chosenIdx != null && chosenIdx >= 0 && chosenIdx < item.chapters.length) {
-          await _player.seek(item.chapters[chosenIdx].startPosition);
-        }
+        await _openChaptersSheet();
       } else if (choice == 'sleep') {
         final picked = await showOptionSheet<int>(
           context,
@@ -2611,13 +2621,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                       fontFeatures: [FontFeature.tabularFigures()],
                                                     ),
                                                   ),
-                                                  if (showPreviewPic && ch != null && ch.name.isNotEmpty) ...[
+                                                  if (ch != null && ch.name.isNotEmpty) ...[
                                                     const SizedBox(height: 2),
                                                     Text(
                                                       ch.name,
                                                       maxLines: 1,
                                                       overflow: TextOverflow.ellipsis,
-                                                      style: const TextStyle(fontSize: 10, color: Colors.white70),
+                                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.white70),
                                                       textAlign: TextAlign.center,
                                                     ),
                                                   ],
@@ -2686,40 +2696,56 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                 overlayColor: Colors.transparent,
                                                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 0),
                                               ),
-                                              child: Focus(
-                                                canRequestFocus: false,
-                                                descendantsAreFocusable: false,
-                                                skipTraversal: true,
-                                                child: Slider(
-                                                  focusNode: null,
-                                                  value: maxMs <= 0
-                                                      ? 0
-                                                      : displayPos.inMilliseconds.clamp(0, maxMs.toInt()).toDouble(),
-                                                  max: maxMs <= 0 ? 1 : maxMs,
-                                                  onChangeStart: (v) {
-                                                    _remoteScrubDebounce?.cancel();
-                                                    setState(() {
-                                                      _isScrubbing = true;
-                                                      _scrubPos = Duration(milliseconds: v.toInt());
-                                                    });
-                                                    _showControls();
-                                                  },
-                                                  onChanged: (v) {
-                                                    setState(() {
-                                                      _isScrubbing = true;
-                                                      _scrubPos = Duration(milliseconds: v.toInt());
-                                                    });
-                                                    _showControls();
-                                                  },
-                                                  onChangeEnd: (v) {
-                                                    final target = Duration(milliseconds: v.toInt());
-                                                    setState(() {
-                                                      _isScrubbing = false;
-                                                      _scrubPos = null;
-                                                    });
-                                                    _performSeek(target);
-                                                  },
-                                                ),
+                                              child: Stack(
+                                                alignment: Alignment.center,
+                                                children: [
+                                                  if (_current.chapters.isNotEmpty && maxMs > 0)
+                                                    Positioned.fill(
+                                                      child: IgnorePointer(
+                                                        child: CustomPaint(
+                                                          painter: _ChapterTicksPainter(
+                                                            chapters: _current.chapters,
+                                                            totalMs: maxMs,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  Focus(
+                                                    canRequestFocus: false,
+                                                    descendantsAreFocusable: false,
+                                                    skipTraversal: true,
+                                                    child: Slider(
+                                                      focusNode: null,
+                                                      value: maxMs <= 0
+                                                          ? 0
+                                                          : displayPos.inMilliseconds.clamp(0, maxMs.toInt()).toDouble(),
+                                                      max: maxMs <= 0 ? 1 : maxMs,
+                                                      onChangeStart: (v) {
+                                                        _remoteScrubDebounce?.cancel();
+                                                        setState(() {
+                                                          _isScrubbing = true;
+                                                          _scrubPos = Duration(milliseconds: v.toInt());
+                                                        });
+                                                        _showControls();
+                                                      },
+                                                      onChanged: (v) {
+                                                        setState(() {
+                                                          _isScrubbing = true;
+                                                          _scrubPos = Duration(milliseconds: v.toInt());
+                                                        });
+                                                        _showControls();
+                                                      },
+                                                      onChangeEnd: (v) {
+                                                        final target = Duration(milliseconds: v.toInt());
+                                                        setState(() {
+                                                          _isScrubbing = false;
+                                                          _scrubPos = null;
+                                                        });
+                                                        _performSeek(target);
+                                                      },
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                           ),
@@ -2788,6 +2814,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         const Spacer(),
 
                         // Right group: Media utilities
+                        if (item.chapters.isNotEmpty) ...[
+                          _TvPlayerPillButton(
+                            icon: Icons.bookmarks_outlined,
+                            label: compact ? '' : tr(ref, 'chapters'),
+                            onPressed: _openChaptersSheet,
+                          ),
+                          SizedBox(width: compact ? 6 : 10),
+                        ],
                         _TvPlayerPillButton(
                           focusNode: _subtitleFocusNode,
                           icon: Icons.closed_caption_outlined,
@@ -3009,28 +3043,24 @@ class _TvPlayerButtonState extends State<_TvPlayerButton> {
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     return AnimatedScale(
-      scale: _focused ? 1.2 : 1.0,
-      duration: const Duration(milliseconds: 150),
+      scale: _focused ? 1.1 : 1.0,
+      duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: _focused ? accent.withValues(alpha: 0.45) : Colors.black45,
           border: Border.all(
             color: _focused ? Colors.white : Colors.white24,
-            width: _focused ? 3 : 1.5,
+            width: 2.0,
           ),
           boxShadow: _focused
               ? [
                   BoxShadow(
-                    color: accent.withValues(alpha: 0.8),
-                    blurRadius: 20,
-                    spreadRadius: 2,
-                  ),
-                  const BoxShadow(
-                    color: Colors.white38,
-                    blurRadius: 8,
+                    color: accent.withValues(alpha: 0.7),
+                    blurRadius: 16,
                     spreadRadius: 1,
                   ),
                 ]
@@ -3127,11 +3157,12 @@ class _TvPlayerPillButtonState extends State<_TvPlayerPillButton> {
     final accent = Theme.of(context).colorScheme.primary;
     final activeColor = widget.isActive ? Colors.greenAccent : accent;
     return AnimatedScale(
-      scale: _focused ? 1.08 : 1.0,
-      duration: const Duration(milliseconds: 150),
+      scale: _focused ? 1.05 : 1.0,
+      duration: const Duration(milliseconds: 180),
       curve: Curves.easeOutCubic,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           color: _focused
@@ -3139,18 +3170,13 @@ class _TvPlayerPillButtonState extends State<_TvPlayerPillButton> {
               : (widget.isActive ? Colors.greenAccent.withValues(alpha: 0.18) : Colors.black54),
           border: Border.all(
             color: _focused ? Colors.white : (widget.isActive ? Colors.greenAccent : Colors.white24),
-            width: _focused ? 2.5 : 1.0,
+            width: 1.5,
           ),
           boxShadow: _focused
               ? [
                   BoxShadow(
-                    color: activeColor.withValues(alpha: 0.8),
-                    blurRadius: 20,
-                    spreadRadius: 2,
-                  ),
-                  const BoxShadow(
-                    color: Colors.white38,
-                    blurRadius: 8,
+                    color: activeColor.withValues(alpha: 0.7),
+                    blurRadius: 16,
                     spreadRadius: 1,
                   ),
                 ]
@@ -3342,6 +3368,35 @@ class _TvSkipIntroButtonState extends State<_TvSkipIntroButton> {
       ),
     );
   }
+}
+
+class _ChapterTicksPainter extends CustomPainter {
+  const _ChapterTicksPainter({required this.chapters, required this.totalMs});
+
+  final List<ChapterInfo> chapters;
+  final double totalMs;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (totalMs <= 0 || chapters.isEmpty) return;
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.7)
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+
+    final cy = size.height / 2;
+    for (final ch in chapters) {
+      final ms = ch.startPosition.inMilliseconds;
+      if (ms <= 1000) continue;
+      final frac = (ms / totalMs).clamp(0.0, 1.0);
+      final x = frac * size.width;
+      canvas.drawLine(Offset(x, cy - 4.5), Offset(x, cy + 4.5), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChapterTicksPainter oldDelegate) =>
+      oldDelegate.totalMs != totalMs || oldDelegate.chapters != chapters;
 }
 
 

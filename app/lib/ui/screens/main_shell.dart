@@ -44,8 +44,11 @@ class _MainShellState extends ConsumerState<MainShell> {
     });
   }
 
+  final FocusScopeNode _topNavFocusScope = FocusScopeNode(debugLabel: 'TopNavFocusScope');
+
   @override
   void dispose() {
+    _topNavFocusScope.dispose();
     _shortcutSub?.cancel();
     super.dispose();
   }
@@ -166,13 +169,35 @@ class _MainShellState extends ConsumerState<MainShell> {
                 Column(
                   children: [
                     // Netflix-inspired Top Navigation Bar
-                    _NetflixTopNavBar(
-                      selectedIndex: _currentIndex,
-                      onSelect: _onTabSelected,
-                      onOpenSyncPlay: () => showSyncPlayDialog(context),
+                    FocusScope(
+                      node: _topNavFocusScope,
+                      child: _NetflixTopNavBar(
+                        selectedIndex: _currentIndex,
+                        onSelect: _onTabSelected,
+                        onOpenSyncPlay: () => showSyncPlayDialog(context),
+                      ),
                     ),
                     // Screen Content
-                    Expanded(child: tabStack),
+                    Expanded(
+                      child: Focus(
+                        skipTraversal: true,
+                        onKeyEvent: (node, event) {
+                          if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                            final cur = FocusManager.instance.primaryFocus;
+                            if (cur != null && !_topNavFocusScope.isFirstFocus) {
+                              final moved = cur.focusInDirection(TraversalDirection.up);
+                              if (moved) return KeyEventResult.handled;
+                            }
+                            if (_topNavFocusScope.canRequestFocus) {
+                              _topNavFocusScope.requestFocus();
+                              return KeyEventResult.handled;
+                            }
+                          }
+                          return KeyEventResult.ignored;
+                        },
+                        child: tabStack,
+                      ),
+                    ),
                   ],
                 ),
               ],
