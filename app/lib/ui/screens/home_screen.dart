@@ -637,10 +637,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
                       ),
                     ),
 
-                    // Netflix Hero Billboard Carousel (Spotlight Card + Upcoming Cards in the same row)
+                    // Finora Hero Billboard Carousel (Spotlight Card + Upcoming Cards in the same row)
                     if (filteredHero.isNotEmpty)
                       SliverToBoxAdapter(
-                        child: NetflixLatestHeroCarousel(
+                        child: FinoraLatestHeroCarousel(
                           items: filteredHero,
                           playFocusNode: _heroPlayFocusNode,
                           cardFocusNode: _heroCardFocusNode,
@@ -1432,10 +1432,10 @@ class _SectionView extends StatelessWidget {
   }
 }
 
-/// Netflix-style Hero Carousel with Active Spotlight Card & Adjacent Cards in the same row
+/// Finora Hero Carousel with Active Spotlight Card & Adjacent Cards in the same row
 /// Matching exact design in reference screenshot (Black Mirror, YOU, Cobra Kai)
-class NetflixLatestHeroCarousel extends ConsumerStatefulWidget {
-  const NetflixLatestHeroCarousel({
+class FinoraLatestHeroCarousel extends ConsumerStatefulWidget {
+  const FinoraLatestHeroCarousel({
     super.key,
     required this.items,
     this.playFocusNode,
@@ -1449,10 +1449,10 @@ class NetflixLatestHeroCarousel extends ConsumerStatefulWidget {
   final VoidCallback? onFocused;
 
   @override
-  ConsumerState<NetflixLatestHeroCarousel> createState() => _NetflixLatestHeroCarouselState();
+  ConsumerState<FinoraLatestHeroCarousel> createState() => _FinoraLatestHeroCarouselState();
 }
 
-class _NetflixLatestHeroCarouselState extends ConsumerState<NetflixLatestHeroCarousel> {
+class _FinoraLatestHeroCarouselState extends ConsumerState<FinoraLatestHeroCarousel> {
   int _index = 0;
   Timer? _autoScrollTimer;
   bool _hasFocus = false;
@@ -1619,7 +1619,7 @@ class _NetflixLatestHeroCarouselState extends ConsumerState<NetflixLatestHeroCar
 
           const SizedBox(height: 14),
 
-          // 2. Details Column directly beneath the active card (matching Netflix layout in reference)
+          // 2. Details Column directly beneath the active card (matching Finora spotlight layout)
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: wide ? 560 : double.infinity),
             child: Column(
@@ -1646,7 +1646,7 @@ class _NetflixLatestHeroCarouselState extends ConsumerState<NetflixLatestHeroCar
                 // Action Buttons: Play + More Info
                 Row(
                   children: [
-                    _NetflixPillButton(
+                    _FinoraPillButton(
                       focusNode: widget.playFocusNode,
                       isPrimary: true,
                       icon: Icons.play_arrow_rounded,
@@ -1658,7 +1658,7 @@ class _NetflixLatestHeroCarouselState extends ConsumerState<NetflixLatestHeroCar
                       onUp: () => _activeCardFocusNode.requestFocus(),
                     ),
                     const SizedBox(width: 10),
-                    _NetflixPillButton(
+                    _FinoraPillButton(
                       isPrimary: false,
                       icon: Icons.info_outline_rounded,
                       label: tr(ref, 'more_info'),
@@ -2134,8 +2134,8 @@ class _HeroAdjacentCard extends StatelessWidget {
   }
 }
 
-class _NetflixPillButton extends StatefulWidget {
-  const _NetflixPillButton({
+class _FinoraPillButton extends StatefulWidget {
+  const _FinoraPillButton({
     required this.isPrimary,
     required this.icon,
     required this.label,
@@ -2154,10 +2154,10 @@ class _NetflixPillButton extends StatefulWidget {
   final VoidCallback? onUp;
 
   @override
-  State<_NetflixPillButton> createState() => _NetflixPillButtonState();
+  State<_FinoraPillButton> createState() => _FinoraPillButtonState();
 }
 
-class _NetflixPillButtonState extends State<_NetflixPillButton> {
+class _FinoraPillButtonState extends State<_FinoraPillButton> {
   bool _focused = false;
 
   @override

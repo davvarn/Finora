@@ -1,5 +1,6 @@
 package davvarn.finora
 
+import android.app.PictureInPictureParams
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,6 +9,8 @@ import android.content.pm.ShortcutManager
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import android.util.Rational
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -38,8 +41,6 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, LAUNCHER_CHANNEL)
             .setMethodCallHandler { call, result ->
                 if (call.method == "setLauncherName") {
-                    val name = call.argument<String>("name") ?: ""
-                    setLauncherAlias(name)
                     result.success(true)
                 } else {
                     result.notImplemented()
@@ -57,6 +58,38 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "davvarn.finora/player_utils")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "setBrightness" -> {
+                        val b = (call.argument<Double>("brightness") ?: -1.0).toFloat()
+                        val lp = window.attributes
+                        lp.screenBrightness = if (b < 0f) {
+                            WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                        } else {
+                            b.coerceIn(0.02f, 1.0f)
+                        }
+                        window.attributes = lp
+                        result.success(true)
+                    }
+                    "enterPip" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            try {
+                                val params = PictureInPictureParams.Builder()
+                                    .setAspectRatio(Rational(16, 9))
+                                    .build()
+                                result.success(enterPictureInPictureMode(params))
+                            } catch (_: Exception) {
+                                result.success(false)
+                            }
+                        } else {
+                            result.success(false)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     private fun captureShortcutFromIntent(intent: Intent?, notifyFlutter: Boolean) {
@@ -118,73 +151,6 @@ class MainActivity : FlutterActivity() {
                 )
             }
         } catch (_: Exception) {
-        }
-    }
-
-    private fun isCurrentlyEnabled(
-        pm: PackageManager,
-        component: ComponentName,
-        manifestDefaultEnabled: Boolean
-    ): Boolean {
-        return when (pm.getComponentEnabledSetting(component)) {
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
-            else -> manifestDefaultEnabled
-        }
-    }
-
-    private fun setLauncherAlias(presetName: String) {
-        try {
-            val pm = packageManager
-            val pkg = packageName
-
-            // MainActivity itself must ALWAYS remain enabled because all aliases target it.
-            ensureMainActivityEnabled()
-
-            val defaultAlias = "$pkg.MainActivityFinora"
-            val aliases = listOf(
-                Triple("Finora", defaultAlias, true),
-                Triple("NotFlix", "$pkg.MainActivityNotFlix", false),
-                Triple("Netflix", "$pkg.MainActivityNetflix", false),
-                Triple("Cinema", "$pkg.MainActivityCinema", false),
-                Triple("Jellyfin", "$pkg.MainActivityJellyfin", false)
-            )
-
-            val clean = presetName.trim()
-            val match = aliases.firstOrNull { (key, _, _) ->
-                key.equals(clean, ignoreCase = true) || clean.contains(key, ignoreCase = true)
-            }
-            val targetAlias = match?.second ?: defaultAlias
-
-            // 1. Enable the target alias FIRST so the app always has at least one active launcher entry.
-            for ((_, aliasClass, manifestDefault) in aliases) {
-                if (aliasClass == targetAlias) {
-                    val component = ComponentName(pkg, aliasClass)
-                    if (!isCurrentlyEnabled(pm, component, manifestDefault)) {
-                        pm.setComponentEnabledSetting(
-                            component,
-                            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                            PackageManager.DONT_KILL_APP
-                        )
-                    }
-                }
-            }
-
-            // 2. Disable any non-target aliases that are currently enabled.
-            for ((_, aliasClass, manifestDefault) in aliases) {
-                if (aliasClass != targetAlias) {
-                    val component = ComponentName(pkg, aliasClass)
-                    if (isCurrentlyEnabled(pm, component, manifestDefault)) {
-                        pm.setComponentEnabledSetting(
-                            component,
-                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                            PackageManager.DONT_KILL_APP
-                        )
-                    }
-                }
-            }
-        } catch (_: Exception) {
-            // Silently handle on non-standard Android launchers
         }
     }
 }

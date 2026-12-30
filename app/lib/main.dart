@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import 'core/app_logger.dart';
 import 'core/media_kit_init.dart';
 import 'core/server_config.dart';
 import 'core/session.dart';
@@ -21,6 +22,7 @@ import 'ui/widgets/finora_intro_overlay.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  AppLogger.install();
   unawaited(ensureMediaKitReady());
 
   final prefs = await SharedPreferences.getInstance();

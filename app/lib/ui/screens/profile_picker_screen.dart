@@ -38,7 +38,7 @@ class _ProfilePickerScreenState extends ConsumerState<ProfilePickerScreen> {
   }
 
   Future<void> _onProfileTap(SavedProfile profile) async {
-    // 0. If profile has a 4-digit PIN, verify first (like Netflix & Plex)
+    // 0. If profile has a 4-digit PIN, verify first
     if (profile.hasPin) {
       final pinOk = await promptProfilePin(context, profile: profile, ref: ref);
       if (!pinOk || !mounted) return;
@@ -337,7 +337,12 @@ class _ProfilePickerScreenState extends ConsumerState<ProfilePickerScreen> {
                         ),
                     ],
                   ),
-                  title: Text(p.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                  title: Text(
+                    p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                  ),
                   subtitle: Text(
                     p.hasPin ? tr(ref, 'pin_locked') : tr(ref, 'pin_unlocked'),
                     style: TextStyle(

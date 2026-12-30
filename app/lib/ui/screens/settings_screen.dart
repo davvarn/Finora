@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/app_logger.dart';
 import '../../core/localization.dart';
 import '../../core/pro_service.dart';
 import '../../core/server_config.dart' show parseHexColor, EnhancedConfig, PlaybackConfig;
@@ -123,7 +124,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   // -------------------------------- TAB 0: Account & Profiles
   List<Widget> _buildAccountTab(BuildContext context, WidgetRef ref, SessionState session) {
     return [
-      const _SectionHeader(title: 'Active Profile (Who is watching)'),
+      _SectionHeader(title: tr(ref, 'active_profile_header')),
       Card(
         color: const Color(0xFF16161D),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -154,12 +155,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(session.userName ?? 'User',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+                        Text(
+                          session.userName ?? 'User',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+                        ),
                         Text(
                           session.autoLoginUserId == session.userId
-                              ? 'Default Auto-Login Profile'
-                              : 'Active Profile',
+                              ? tr(ref, 'default_auto_login_profile')
+                              : tr(ref, 'active_profile_label'),
                           style: TextStyle(
                             color: session.autoLoginUserId == session.userId
                                 ? Colors.amber
@@ -254,44 +259,74 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
                   ),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 16,
-                        backgroundColor: const Color(0xFF262836),
-                        child: Text(
-                          p.name.isNotEmpty ? p.name[0].toUpperCase() : '?',
-                          style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              p.name,
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
-                            ),
-                            Text(
-                              p.hasPin ? tr(ref, 'pin_locked') : tr(ref, 'pin_unlocked'),
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: p.hasPin ? Colors.amberAccent : Colors.white38,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      FilledButton.tonalIcon(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isNarrow = constraints.maxWidth < 360;
+                      final pinBtn = FilledButton.tonalIcon(
                         onPressed: () => manageProfilePinDialog(context, profile: p, ref: ref),
                         icon: Icon(p.hasPin ? Icons.lock_reset : Icons.add_moderator, size: 16),
-                        label: Text(p.hasPin ? tr(ref, 'change_pin') : tr(ref, 'set_pin')),
+                        label: Text(
+                          p.hasPin ? tr(ref, 'change_pin') : tr(ref, 'set_pin'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
-                      ),
-                    ],
+                      );
+                      final infoRow = Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 16,
+                            backgroundColor: const Color(0xFF262836),
+                            child: Text(
+                              p.name.isNotEmpty ? p.name[0].toUpperCase() : '?',
+                              style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  p.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
+                                ),
+                                Text(
+                                  p.hasPin ? tr(ref, 'pin_locked') : tr(ref, 'pin_unlocked'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: p.hasPin ? Colors.amberAccent : Colors.white38,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      );
+                      if (isNarrow) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            infoRow,
+                            const SizedBox(height: 10),
+                            Align(alignment: Alignment.centerRight, child: pinBtn),
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: infoRow),
+                          const SizedBox(width: 10),
+                          pinBtn,
+                        ],
+                      );
+                    },
                   ),
                 ),
             ],
@@ -316,6 +351,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   children: [
                     Text(
                       session.serverName ?? "Jellyfin Server",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                     ),
                     const SizedBox(height: 2),
@@ -336,10 +373,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       ),
-      const SizedBox(height: 24),
-
-      _SectionHeader(title: tr(ref, 'support_section')),
-      const KofiSponsorCard(),
+      if (!kIsPlayStoreBuild) ...[
+        const SizedBox(height: 24),
+        _SectionHeader(title: tr(ref, 'support_section')),
+        const KofiSponsorCard(),
+      ],
     ];
   }
 
@@ -352,96 +390,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     LocalSettingsNotifier localNotifier,
     bool isAdmin,
   ) {
-    final hasLocalOverride = local.customAppName?.trim().isNotEmpty == true;
-    final isSyncedWithServer = cfg.fromServer && (!hasLocalOverride || local.customAppName == cfg.branding.appName);
-
     return [
-      _SectionHeader(title: tr(ref, 'app_branding_section')),
-      Card(
-        color: const Color(0xFF16161D),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        child: Column(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.badge_outlined, color: Colors.amberAccent),
-              title: Text(tr(ref, 'app_display_name')),
-              subtitle: Text(
-                hasLocalOverride
-                    ? (cfg.fromServer && cfg.branding.appName != local.customAppName
-                        ? '${local.customAppName} (${tr(ref, 'custom_name')}) · Server: ${cfg.branding.appName}'
-                        : '${local.customAppName} (${tr(ref, 'custom_name')})')
-                    : (cfg.fromServer
-                        ? '${cfg.branding.appName} (${tr(ref, 'server_synced_label')})'
-                        : '${cfg.branding.appName} (${tr(ref, 'default_label')})'),
-                style: TextStyle(
-                  color: hasLocalOverride && !isSyncedWithServer
-                      ? Colors.amberAccent
-                      : Colors.white70,
-                ),
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (hasLocalOverride && cfg.fromServer && isAdmin) ...[
-                    FilledButton.icon(
-                      icon: const Icon(Icons.cloud_upload_outlined, size: 16),
-                      label: Text(tr(ref, 'sync_to_server')),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.amber.withValues(alpha: 0.2),
-                        foregroundColor: Colors.amberAccent,
-                      ),
-                      onPressed: () async {
-                        final success = await ref
-                            .read(enhancedConfigProvider.notifier)
-                            .updateBranding(appName: local.customAppName);
-                        if (success) {
-                          localNotifier.update({'customAppName': null});
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(tr(ref, 'synced_with_server_success'))),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  if (hasLocalOverride)
-                    IconButton(
-                      tooltip: cfg.fromServer ? tr(ref, 'use_server_name') : tr(ref, 'reset_to_default'),
-                      icon: const Icon(Icons.undo),
-                      onPressed: () {
-                        localNotifier.update({'customAppName': null});
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(tr(ref, 'app_name_reset'))),
-                        );
-                      },
-                    ),
-                  const SizedBox(width: 4),
-                  FilledButton.tonal(
-                    onPressed: () => _showRenameDialog(
-                       context,
-                       ref,
-                       local.customAppName ?? cfg.branding.appName,
-                    ),
-                    child: Text(tr(ref, 'rename')),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1, color: Colors.white12),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              child: Text(
-                tr(ref, 'app_branding_desc'),
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 24),
-
       _SectionHeader(title: tr(ref, 'accent_color')),
       Card(
         color: const Color(0xFF16161D),
@@ -833,9 +782,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   ) {
     final allowsOverride = cfg.features.allowUserOverrides;
     final isPro = ref.watch(isFinoraProProvider);
-    final hasDiscrepancy = local.customAppName != null &&
-        local.customAppName!.trim().isNotEmpty &&
-        local.customAppName != cfg.branding.appName;
 
     return [
       _SectionHeader(title: tr(ref, 'pro_section_title')),
@@ -889,55 +835,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 },
               ),
             ),
-            if (cfg.fromServer) ...[
-              const Divider(height: 1, color: Colors.white12),
-              ListTile(
-                leading: const Icon(Icons.badge_outlined, color: Colors.white70),
-                title: Text(tr(ref, 'server_app_name')),
-                subtitle: Text(
-                  hasDiscrepancy
-                      ? tr(ref, 'server_sync_discrepancy').replaceAll('{serverName}', cfg.branding.appName)
-                      : '${cfg.branding.appName} (${tr(ref, 'server_synced_label')})',
-                  style: TextStyle(
-                    color: hasDiscrepancy ? Colors.amberAccent : Colors.white70,
-                  ),
-                ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (hasDiscrepancy && isAdmin)
-                      FilledButton.tonal(
-                        onPressed: () async {
-                          final success = await ref
-                              .read(enhancedConfigProvider.notifier)
-                              .updateBranding(appName: local.customAppName);
-                          if (success) {
-                            localNotifier.update({'customAppName': null});
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(tr(ref, 'synced_with_server_success'))),
-                              );
-                            }
-                          }
-                        },
-                        child: Text(tr(ref, 'sync_to_server')),
-                      ),
-                    if (local.customAppName != null) ...[
-                      const SizedBox(width: 8),
-                      TextButton(
-                        onPressed: () {
-                          localNotifier.update({'customAppName': null});
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(tr(ref, 'app_name_reset'))),
-                          );
-                        },
-                        child: Text(tr(ref, 'use_server_name')),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
             if (!allowsOverride)
               Container(
                 width: double.infinity,
@@ -1011,10 +908,93 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
       const SizedBox(height: 24),
-
-      _SectionHeader(title: tr(ref, 'support_section')),
-      const KofiSponsorCard(),
+      _SectionHeader(title: tr(ref, 'diag_logs_title')),
+      Card(
+        color: const Color(0xFF16161D),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: ListTile(
+          leading: const Icon(Icons.bug_report_outlined, color: Colors.tealAccent),
+          title: Text(tr(ref, 'diag_logs_title')),
+          subtitle: Text(tr(ref, 'diag_logs_desc')),
+          trailing: FilledButton.tonalIcon(
+            onPressed: () => _showLogsDialog(context, ref),
+            icon: const Icon(Icons.article_outlined, size: 18),
+            label: Text(tr(ref, 'diag_logs_btn')),
+          ),
+          onTap: () => _showLogsDialog(context, ref),
+        ),
+      ),
+      if (!kIsPlayStoreBuild) ...[
+        const SizedBox(height: 24),
+        _SectionHeader(title: tr(ref, 'support_section')),
+        const KofiSponsorCard(),
+      ],
     ];
+  }
+
+  Future<void> _showLogsDialog(BuildContext context, WidgetRef ref) async {
+    final logs = AppLogger.dump();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF151722),
+        title: Row(
+          children: [
+            const Icon(Icons.bug_report_outlined, color: Colors.tealAccent),
+            const SizedBox(width: 10),
+            Text(tr(ref, 'diag_logs_title')),
+          ],
+        ),
+        content: SizedBox(
+          width: 640,
+          height: 360,
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0B0C12),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: SingleChildScrollView(
+              child: SelectableText(
+                logs,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 11.5,
+                  color: Colors.white70,
+                ),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              AppLogger.clear();
+              Navigator.pop(ctx);
+            },
+            child: Text(tr(ref, 'clear')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr(ref, 'close')),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: logs));
+              if (ctx.mounted) {
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(tr(ref, 'diag_logs_copied'))),
+                );
+              }
+            },
+            icon: const Icon(Icons.copy_rounded, size: 17),
+            label: Text(tr(ref, 'copy')),
+          ),
+        ],
+      ),
+    );
   }
 
   String _describeSubMode(WidgetRef ref, String mode) {
@@ -1029,175 +1009,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         return tr(ref, 'sub_mode_none');
       default:
         return tr(ref, 'sub_mode_default');
-    }
-  }
-
-  Future<void> _showRenameDialog(BuildContext context, WidgetRef ref, String currentName) async {
-    final localNotifier = ref.read(localSettingsProvider.notifier);
-    final cfg = ref.read(configProvider);
-    final isAdmin = ref.read(isServerAdminProvider).value == true;
-    final isPro = ref.read(isFinoraProProvider);
-    final canSyncServer = isPro && isAdmin && cfg.fromServer;
-    bool syncToServer = canSyncServer;
-    final presets = ['Finora', 'Netflix', 'Jellyfin', 'Cinema'];
-
-    final result = await showDialog<String>(
-      context: context,
-      builder: (ctx) {
-        final controller = TextEditingController(text: currentName);
-        return StatefulBuilder(
-          builder: (context, setDlgState) {
-            return AlertDialog(
-              backgroundColor: const Color(0xFF1B1B26),
-              title: Row(
-                children: [
-                  const Icon(Icons.badge_outlined, color: Colors.amberAccent),
-                  const SizedBox(width: 10),
-                  Text(tr(ref, 'app_display_name')),
-                ],
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr(ref, 'app_branding_desc'),
-                      style: const TextStyle(color: Colors.white70, fontSize: 13),
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final p in presets)
-                          ActionChip(
-                            label: Text(p),
-                            backgroundColor: controller.text == p
-                                ? Theme.of(context).colorScheme.primary.withAlpha(80)
-                                : const Color(0xFF262638),
-                            onPressed: () {
-                              setDlgState(() {
-                                controller.text = p;
-                              });
-                            },
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    TvTextField(
-                      controller: controller,
-                      autofocus: true,
-                      decoration: InputDecoration(
-                        labelText: tr(ref, 'custom_name'),
-                        hintText: 'e.g. Finora, Netflix, Plex...',
-                        filled: true,
-                        fillColor: const Color(0xFF101018),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.keyboard),
-                          tooltip: tr(ref, 'open_tv_keyboard'),
-                          onPressed: () async {
-                            final text = await showDialog<String>(
-                              context: context,
-                              builder: (_) => TvKeyboardDialog(
-                                title: tr(ref, 'app_display_name'),
-                                initialValue: controller.text,
-                                hintText: tr(ref, 'custom_name'),
-                              ),
-                            );
-                            if (text != null && text.trim().isNotEmpty) {
-                              setDlgState(() => controller.text = text.trim());
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                    if (canSyncServer) ...[
-                      const SizedBox(height: 16),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF16161D),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.white12),
-                        ),
-                        child: CheckboxListTile(
-                          value: syncToServer,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                          title: Text(
-                            tr(ref, 'sync_to_server_checkbox'),
-                            style: const TextStyle(fontSize: 13, color: Colors.white),
-                          ),
-                          subtitle: Text(
-                            tr(ref, 'sync_to_server_hint'),
-                            style: const TextStyle(fontSize: 11, color: Colors.white54),
-                          ),
-                          activeColor: Theme.of(context).colorScheme.primary,
-                          onChanged: (val) => setDlgState(() => syncToServer = val ?? false),
-                        ),
-                      ),
-                    ] else if (isAdmin && !isPro) ...[
-                      const SizedBox(height: 16),
-                      ListTile(
-                        dense: true,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                          side: BorderSide(color: const Color(0xFFFFC83D).withValues(alpha: 0.45)),
-                        ),
-                        tileColor: const Color(0xFFFFC83D).withValues(alpha: 0.08),
-                        leading: const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFC83D), size: 20),
-                        title: Text(
-                          tr(ref, 'pro_sync_branding_upsell'),
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFFFC83D)),
-                        ),
-                        onTap: () {
-                          Navigator.pop(ctx);
-                          FinoraProDialog.show(context);
-                        },
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: Text(tr(ref, 'cancel')),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-                  child: Text(tr(ref, 'save')),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    if (result != null) {
-      final name = result.trim();
-      if (syncToServer && canSyncServer && name.isNotEmpty) {
-        final success = await ref
-            .read(enhancedConfigProvider.notifier)
-            .updateBranding(appName: name);
-        if (success) {
-          localNotifier.update({'customAppName': null});
-          if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(tr(ref, 'synced_with_server_success'))),
-            );
-          }
-          return;
-        }
-      }
-      localNotifier.update({'customAppName': name.isEmpty ? null : name});
-      if (context.mounted) {
-        final displayName = name.isEmpty ? tr(ref, 'default_label') : name;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr(ref, 'app_name_set_to').replaceAll('{name}', displayName))),
-        );
-      }
     }
   }
 
@@ -1582,7 +1393,7 @@ class _AccentPreset {
 }
 
 const _accentPresets = <_AccentPreset>[
-  _AccentPreset('Netflix Red', '#E50914'),
+  _AccentPreset('Finora Red', '#E50914'),
   _AccentPreset('Jellyfin Purple', '#AA5CC3'),
   _AccentPreset('Cyber Cyan', '#00E5FF'),
   _AccentPreset('Emerald Green', '#00C853'),

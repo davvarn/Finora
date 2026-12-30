@@ -858,10 +858,70 @@ class _DetailsBodyState extends ConsumerState<_DetailsBody> {
             ),
             data: (eps) => SliverPadding(
               padding: EdgeInsets.symmetric(horizontal: pad, vertical: 8),
-              sliver: SliverList.separated(
-                itemCount: eps.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (_, i) => EpisodeTile(eps[i]),
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  if (!ref.read(sessionProvider).isGuest && eps.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton.tonalIcon(
+                              onPressed: () {
+                                final dl = ref.read(downloadsProvider.notifier);
+                                final existingIds = ref.read(downloadsProvider).map((t) => t.itemId).toSet();
+                                var queued = 0;
+                                for (final ep in eps) {
+                                  if (existingIds.contains(ep.id)) continue;
+                                  dl.download(ep);
+                                  queued++;
+                                }
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      queued > 0
+                                          ? tr(ref, 'dl_queued_count').replaceAll('{count}', '$queued')
+                                          : tr(ref, 'dl_all_already_queued'),
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.download_for_offline_outlined, size: 18),
+                              label: Text(tr(ref, 'dl_season')),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                final dl = ref.read(downloadsProvider.notifier);
+                                final existingIds = ref.read(downloadsProvider).map((t) => t.itemId).toSet();
+                                final unwatched = eps.where((e) => !e.userData.played && !existingIds.contains(e.id)).take(3).toList();
+                                for (final ep in unwatched) {
+                                  dl.download(ep);
+                                }
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      unwatched.isNotEmpty
+                                          ? tr(ref, 'dl_queued_count').replaceAll('{count}', '${unwatched.length}')
+                                          : tr(ref, 'dl_all_already_queued'),
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.downloading_rounded, size: 18),
+                              label: Text(tr(ref, 'dl_next_3')),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  SliverList.separated(
+                    itemCount: eps.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
+                    itemBuilder: (_, i) => EpisodeTile(eps[i]),
+                  ),
+                ],
               ),
             ),
           ),

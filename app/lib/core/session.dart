@@ -376,7 +376,7 @@ class SessionNotifier extends Notifier<SessionState> {
     return p;
   }
 
-  /// Open Netflix-style "Who's Watching?" profile screen
+  /// Open "Who's Watching?" profile screen
   void openProfilePicker() {
     _save(state.copyWith(inProfilePicker: true));
   }
@@ -468,7 +468,6 @@ final clientProvider = Provider<JellyfinClient?>((ref) {
   final s = ref.watch(sessionProvider);
   if (!s.hasServer) return null;
   final env = ref.watch(appEnvProvider);
-  final localName = ref.watch(localSettingsProvider).customAppName?.trim();
   return JellyfinClient(
     baseUrl: s.serverUrl!,
     deviceId: env.deviceId,
@@ -476,9 +475,7 @@ final clientProvider = Provider<JellyfinClient?>((ref) {
     appVersion: env.appVersion,
     token: s.token,
     userId: s.userId,
-    clientName: (localName != null && localName.isNotEmpty)
-        ? localName
-        : JellyfinClient.defaultClientName,
+    clientName: JellyfinClient.defaultClientName,
   );
 });
 
@@ -766,14 +763,8 @@ class LocalSettingsNotifier extends Notifier<LocalSettings> {
 final localSettingsProvider =
     NotifierProvider<LocalSettingsNotifier, LocalSettings>(LocalSettingsNotifier.new);
 
-/// Resolves user's custom app name, falling back to server branding and default.
-final appDisplayNameProvider = Provider<String>((ref) {
-  final localCustom = ref.watch(localSettingsProvider).customAppName?.trim();
-  if (localCustom != null && localCustom.isNotEmpty) return localCustom;
-  final serverBranding = ref.watch(configProvider).branding.appName.trim();
-  if (serverBranding.isNotEmpty) return serverBranding;
-  return 'Finora';
-});
+/// Always identifies the app as Finora across all screens.
+final appDisplayNameProvider = Provider<String>((ref) => 'Finora');
 
 /// Sorts user library views according to the user's custom preference.
 List<BaseItem> sortUserViews(List<BaseItem> views, List<String>? order) {

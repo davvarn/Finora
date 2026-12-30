@@ -28,6 +28,8 @@ Future<void> showItemQuickActions(BuildContext context, WidgetRef ref, BaseItem 
     options: [
       ('play', tr(ref, 'play_now'), item.runtimeLabel),
       ('details', tr(ref, 'more_info'), item.productionYear?.toString()),
+      if (item.isEpisode && (item.seriesId?.isNotEmpty ?? false))
+        ('series', tr(ref, 'go_to_series'), item.seriesName),
       if (item.isMovie || item.isEpisode)
         ('subtitles', tr(ref, 'sub_search_title'), 'OpenSubtitles'),
       ('syncplay', tr(ref, 'syncplay_title'), null),
@@ -50,6 +52,11 @@ Future<void> showItemQuickActions(BuildContext context, WidgetRef ref, BaseItem 
       ref.read(dataVersionProvider.notifier).increment();
     case 'details':
       openItem(context, item);
+    case 'series':
+      if (item.seriesId != null && item.seriesId!.isNotEmpty) {
+        final series = await api.item(item.seriesId!);
+        if (context.mounted) openItem(context, series);
+      }
     case 'subtitles':
       await SubtitleSearchDialog.show(context, item: item);
       ref.read(dataVersionProvider.notifier).increment();
@@ -323,7 +330,7 @@ class _Badge extends StatelessWidget {
       );
 }
 
-/// Netflix-style horizontal row with a title.
+/// Finora horizontal row with a title.
 class MediaRow extends ConsumerWidget {
   const MediaRow({super.key, required this.title, required this.children, this.height, this.onSeeAll});
   final String title;

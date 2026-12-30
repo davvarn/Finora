@@ -11,6 +11,9 @@ import 'session.dart';
 /// Google Play / App Store one-time non-consumable product identifier.
 const String kFinoraProProductId = 'finora_pro';
 
+/// True when built with `--dart-define=PLAY_STORE=true` for Google Play release.
+const bool kIsPlayStoreBuild = bool.fromEnvironment('PLAY_STORE', defaultValue: false);
+
 /// Developer's Ko-fi sponsorship link.
 const String kKofiUrl = 'https://ko-fi.com/davvarn';
 

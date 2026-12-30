@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -123,6 +124,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   bool _showLockedHint = false;
   Timer? _lockedHintTimer;
   bool _holding2xSpeed = false;
+
+  static const _playerUtilsChannel = MethodChannel('davvarn.finora/player_utils');
+  double _playerVolume = 100.0;
+  double _screenBrightness = 0.6;
+  String? _gestureKind; // 'brightness' | 'volume'
+  double _gestureValue = 0.0;
+  Timer? _gestureTimer;
 
   int get _currentPositionTicks {
     final pos = _pos > Duration.zero ? _pos : _lastValidPos;
@@ -730,12 +738,26 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     await _start(auto: true);
   }
 
+  bool _shouldAutoMarkWatched({bool completed = false}) {
+    if (completed) return true;
+    if (_dur <= Duration.zero) return false;
+    final remaining = _dur - _pos;
+    final frac = _pos.inMilliseconds / _dur.inMilliseconds;
+    // Mark as watched when exiting during end credits:
+    // - <= 3 minutes remaining and >= 88% watched (movies / standard episodes)
+    // - <= 45 seconds remaining and >= 80% watched (shorter clips / mini-episodes)
+    if (remaining <= const Duration(minutes: 3) && frac >= 0.88) return true;
+    if (remaining <= const Duration(seconds: 45) && frac >= 0.80) return true;
+    return false;
+  }
+
   Future<void> _stopAndExit({bool completed = false}) async {
     if (_exiting) return;
     _exiting = true;
     _progressTimer?.cancel();
     _hideTimer?.cancel();
-    final finalTicks = completed && _dur > Duration.zero
+    final markWatched = _shouldAutoMarkWatched(completed: completed);
+    final finalTicks = markWatched && _dur > Duration.zero
         ? (_dur.inMicroseconds * 10)
         : _currentPositionTicks;
     try {
@@ -743,6 +765,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     } catch (_) {}
     await _report('/Progress', positionTicks: finalTicks, forcePaused: true);
     await _report('/Stopped', positionTicks: finalTicks, forcePaused: true);
+    if (markWatched && widget.offlineTask == null && !_isGuest) {
+      try {
+        await _api.setPlayed(item.id, true);
+      } catch (_) {}
+    }
     try {
       ref.read(dataVersionProvider.notifier).increment();
     } catch (_) {}
@@ -1729,6 +1756,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   @override
   void dispose() {
     _lockedHintTimer?.cancel();
+    _gestureTimer?.cancel();
+    if (!kIsWeb && Platform.isAndroid) {
+      _playerUtilsChannel.invokeMethod('setBrightness', {'brightness': -1.0}).catchError((_) {});
+    }
     _hideTimer?.cancel();
     _progressTimer?.cancel();
     _syncDriftTimer?.cancel();
@@ -1739,10 +1770,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
 
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     if (!_exiting) {
-      final finalTicks = _currentPositionTicks;
+      final markWatched = _shouldAutoMarkWatched();
+      final finalTicks = markWatched && _dur > Duration.zero
+          ? (_dur.inMicroseconds * 10)
+          : _currentPositionTicks;
       _player.pause();
       _report('/Progress', positionTicks: finalTicks, forcePaused: true);
       _report('/Stopped', positionTicks: finalTicks, forcePaused: true);
+      if (markWatched && widget.offlineTask == null && !_isGuest) {
+        _api.setPlayed(item.id, true).catchError((_) {});
+      }
       _player.stop();
     }
     try {
@@ -1842,6 +1879,39 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               if (!_holding2xSpeed) return;
               setState(() => _holding2xSpeed = false);
               _player.setRate(_playbackSpeed);
+            },
+            onVerticalDragStart: (d) {
+              if (_touchLocked || ref.read(appEnvProvider).isTv) return;
+              final w = MediaQuery.sizeOf(context).width;
+              _gestureTimer?.cancel();
+              setState(() {
+                _gestureKind = d.localPosition.dx < w / 2 ? 'brightness' : 'volume';
+                _gestureValue = _gestureKind == 'brightness' ? _screenBrightness : (_playerVolume / 100.0);
+              });
+            },
+            onVerticalDragUpdate: (d) {
+              if (_touchLocked || ref.read(appEnvProvider).isTv || _gestureKind == null) return;
+              final h = MediaQuery.sizeOf(context).height;
+              final delta = -d.delta.dy / (h * 0.55);
+              if (_gestureKind == 'brightness') {
+                _screenBrightness = (_screenBrightness + delta).clamp(0.05, 1.0);
+                _gestureValue = _screenBrightness;
+                if (!kIsWeb && Platform.isAndroid) {
+                  _playerUtilsChannel.invokeMethod('setBrightness', {'brightness': _screenBrightness}).catchError((_) {});
+                }
+              } else {
+                _playerVolume = (_playerVolume + delta * 100.0).clamp(0.0, 100.0);
+                _gestureValue = _playerVolume / 100.0;
+                _player.setVolume(_playerVolume);
+              }
+              setState(() {});
+            },
+            onVerticalDragEnd: (_) {
+              if (_gestureKind == null) return;
+              _gestureTimer?.cancel();
+              _gestureTimer = Timer(const Duration(milliseconds: 700), () {
+                if (mounted) setState(() => _gestureKind = null);
+              });
             },
             child: Stack(fit: StackFit.expand, children: [
               Video(
@@ -1998,6 +2068,46 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       },
                       icon: const Icon(Icons.lock_open_rounded, size: 18),
                       label: Text(tr(ref, 'tap_to_unlock')),
+                    ),
+                  ),
+                ),
+              // ---- brightness / volume gesture feedback badge
+              if (_gestureKind != null)
+                Center(
+                  child: Container(
+                    width: 170,
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: Colors.black87,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _gestureKind == 'brightness'
+                              ? Icons.brightness_6_rounded
+                              : (_gestureValue <= 0.01 ? Icons.volume_off_rounded : Icons.volume_up_rounded),
+                          color: Colors.white,
+                          size: 28,
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: _gestureValue.clamp(0.0, 1.0),
+                            minHeight: 6,
+                            backgroundColor: Colors.white24,
+                            color: accent,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${(_gestureValue * 100).round()}%',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -2279,6 +2389,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       onPressed: _stopAndExit,
                       tooltip: tr(ref, 'back'),
                     ),
+                    if (!ref.read(appEnvProvider).isTv && !kIsWeb && Platform.isAndroid) ...[
+                      const SizedBox(width: 8),
+                      _TvPlayerButton(
+                        icon: Icons.picture_in_picture_alt_rounded,
+                        iconSize: 20,
+                        tooltip: 'Picture-in-Picture',
+                        onPressed: () {
+                          _hideControls();
+                          _playerUtilsChannel.invokeMethod('enterPip').catchError((_) {});
+                        },
+                      ),
+                    ],
                     const SizedBox(width: 16),
                     Expanded(
                       child: Column(
@@ -2398,7 +2520,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               // Middle: completely clean & unobstructed
               const Spacer(),
 
-              // Bottom Deck: Netflix / Plex style player controls
+              // Bottom Deck: Cinematic player controls
               Builder(
                 builder: (context) {
                   final compact = MediaQuery.sizeOf(context).width < 900;
@@ -3082,7 +3204,7 @@ class _TvPlayerPillButtonState extends State<_TvPlayerPillButton> {
   }
 }
 
-/// Netflix/Plex-style high-visibility TV Skip Intro button.
+/// Cinematic high-visibility TV Skip Intro button.
 /// Auto-focuses, renders high-contrast white card when selected,
 /// and responds to TV remote Select/OK/Enter/Space/Gamepad keys.
 class _TvSkipIntroButton extends StatefulWidget {

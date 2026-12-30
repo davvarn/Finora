@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Admin-defined configuration served by the JellyEnhanced server plugin.
+/// Admin-defined configuration served by the Finora server plugin.
 /// See docs/server-config-schema.md. Every field has a safe default so the
 /// app works without the plugin installed.
 

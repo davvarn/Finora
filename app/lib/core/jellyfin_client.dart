@@ -204,7 +204,7 @@ class JellyfinClient {
     } catch (_) {}
   }
 
-  // ---------------------------------------------------------------- JellyEnhanced plugin
+  // ---------------------------------------------------------------- Finora plugin
 
   /// Returns null when the companion plugin is not installed.
   Future<Map<String, dynamic>?> enhancedConfig() async {
@@ -218,14 +218,14 @@ class JellyfinClient {
     return null;
   }
 
-  /// Updates configuration on the JellyEnhanced server plugin.
+  /// Updates configuration on the Finora server plugin.
   /// Requires administrator privileges on the server.
   Future<Map<String, dynamic>?> updateEnhancedConfig(Map<String, dynamic> config) async {
     try {
       final r = await _dio.post('/JellyEnhanced/Config', data: config);
       if (r.data is Map) return Map<String, dynamic>.from(r.data);
     } on DioException catch (e) {
-      debugPrint('Failed to update JellyEnhanced server config: $e');
+      debugPrint('Failed to update Finora server config: $e');
       rethrow;
     }
     return null;
@@ -344,6 +344,16 @@ class JellyfinClient {
 
   Future<List<BaseItem>> localTrailers(String id) async {
     final r = await _dio.get('/Items/$id/LocalTrailers', queryParameters: {'userId': userId});
+    return ItemsResult.fromJson(r.data).items;
+  }
+
+  Future<List<BaseItem>> liveTvChannels() async {
+    final r = await _dio.get('/LiveTv/Channels', queryParameters: {
+      'userId': userId,
+      'fields': 'PrimaryImageAspectRatio,ChannelInfo,CurrentProgram',
+      'enableUserData': true,
+      'enableImages': true,
+    });
     return ItemsResult.fromJson(r.data).items;
   }
 

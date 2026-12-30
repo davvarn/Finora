@@ -633,24 +633,26 @@ class _FinoraProDialogState extends ConsumerState<FinoraProDialog> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          setState(() => _showLicenseInput = !_showLicenseInput);
-                        },
-                        icon: const Icon(Icons.vpn_key_rounded, size: 17),
-                        label: Text(
-                          tr(ref, 'pro_enter_key_btn'),
-                          overflow: TextOverflow.ellipsis,
+                    if (!kIsPlayStoreBuild) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            setState(() => _showLicenseInput = !_showLicenseInput);
+                          },
+                          icon: const Icon(Icons.vpn_key_rounded, size: 17),
+                          label: Text(
+                            tr(ref, 'pro_enter_key_btn'),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ],
 
-              if (_showLicenseInput) ...[
+              if (!kIsPlayStoreBuild && _showLicenseInput) ...[
                 const SizedBox(height: 14),
                 TextField(
                   controller: _licenseCtrl,

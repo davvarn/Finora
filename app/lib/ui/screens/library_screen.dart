@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/localization.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
+import '../widgets/bookcase_view.dart';
 import '../widgets/cards.dart';
 import '../widgets/genre_picker_sheet.dart';
 import '../widgets/reorder_libraries_dialog.dart';
 import '../widgets/server_offline_view.dart';
 import '../widgets/track_picker.dart';
+import 'live_tv_screen.dart';
 
 /// Fetches and caches all items across all libraries for global sorting, deduplication, and pagination.
 final allLibraryMediaProvider = FutureProvider.autoDispose.family<List<BaseItem>, ({
@@ -175,6 +177,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   String _sortOrder = 'Ascending';
   int _page = 0;
   String? _selectedGenre;
+  bool _bookcaseMode = false;
   static const int _pageSize = 100;
 
   @override
@@ -403,6 +406,22 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                     label: Text(effectiveGenre ?? tr(ref, 'all_categories'), style: const TextStyle(fontSize: 12.5)),
                                   ),
                                   const SizedBox(width: 8),
+                                  if (isLibrariesTab) ...[
+                                    FilledButton.tonalIcon(
+                                      style: FilledButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      ),
+                                      onPressed: () {
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(builder: (_) => const LiveTvScreen()),
+                                        );
+                                      },
+                                      icon: const Icon(Icons.live_tv_rounded, size: 15),
+                                      label: Text(tr(ref, 'live_tv_title'), style: const TextStyle(fontSize: 12.5)),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
                                   FilledButton.tonalIcon(
                                     style: FilledButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
@@ -416,6 +435,22 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                     label: Text(_sortLabel(_sortBy), style: const TextStyle(fontSize: 12.5)),
                                   ),
                                   const SizedBox(width: 8),
+                                  if (isLibrariesTab) ...[
+                                    FilledButton.tonalIcon(
+                                      style: FilledButton.styleFrom(
+                                        visualDensity: VisualDensity.compact,
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      ),
+                                      onPressed: () {
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute(builder: (_) => const LiveTvScreen()),
+                                        );
+                                      },
+                                      icon: const Icon(Icons.live_tv_rounded, size: 15),
+                                      label: Text(tr(ref, 'live_tv_title'), style: const TextStyle(fontSize: 12.5)),
+                                    ),
+                                    const SizedBox(width: 8),
+                                  ],
                                   FilledButton.tonalIcon(
                                     style: FilledButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
@@ -424,6 +459,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                     onPressed: () => _showItemsPerRowDialog(displayedPerRow, isPhone: true),
                                     icon: const Icon(Icons.grid_view_rounded, size: 15),
                                     label: Text('$displayedPerRow ${tr(ref, 'items_per_row_short')}', style: const TextStyle(fontSize: 12.5)),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton.tonalIcon(
+                                    style: FilledButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      backgroundColor: _bookcaseMode ? Theme.of(context).colorScheme.primary : null,
+                                      foregroundColor: _bookcaseMode ? Colors.white : null,
+                                    ),
+                                    onPressed: () => setState(() => _bookcaseMode = !_bookcaseMode),
+                                    icon: Icon(_bookcaseMode ? Icons.grid_view_rounded : Icons.shelves, size: 15),
+                                    label: Text(_bookcaseMode ? tr(ref, 'view_grid') : tr(ref, 'view_bookcase'), style: const TextStyle(fontSize: 12.5)),
                                   ),
                                 ],
                               ),
@@ -468,10 +515,29 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                   ),
                                   label: Text('${tr(ref, 'sort_by')}: ${_sortLabel(_sortBy)}'),
                                 ),
+                                if (isLibrariesTab)
+                                  FilledButton.tonalIcon(
+                                    onPressed: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(builder: (_) => const LiveTvScreen()),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.live_tv_rounded, size: 16),
+                                    label: Text(tr(ref, 'live_tv_title')),
+                                  ),
                                 FilledButton.tonalIcon(
                                   onPressed: () => _showItemsPerRowDialog(displayedPerRow, isPhone: false),
                                   icon: const Icon(Icons.grid_view_rounded, size: 16),
                                   label: Text('$displayedPerRow ${tr(ref, 'items_per_row_short')}'),
+                                ),
+                                FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: _bookcaseMode ? Theme.of(context).colorScheme.primary : null,
+                                    foregroundColor: _bookcaseMode ? Colors.white : null,
+                                  ),
+                                  onPressed: () => setState(() => _bookcaseMode = !_bookcaseMode),
+                                  icon: Icon(_bookcaseMode ? Icons.grid_view_rounded : Icons.shelves, size: 16),
+                                  label: Text(_bookcaseMode ? tr(ref, 'view_grid') : tr(ref, 'view_bookcase')),
                                 ),
                               ],
                             ),
@@ -487,6 +553,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       child: Text(tr(ref, 'no_items_found'), style: const TextStyle(color: Colors.white54)),
                     ),
                   ),
+                )
+              else if (_bookcaseMode)
+                SliverFillRemaining(
+                  hasScrollBody: true,
+                  child: BookcaseLibraryView(items: items),
                 )
               else
                 SliverPadding(

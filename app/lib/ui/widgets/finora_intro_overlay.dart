@@ -107,7 +107,7 @@ class _FinoraIntroOverlayState extends State<FinoraIntroOverlay>
             ),
           ),
 
-        // Cinematic Netflix-style intro stage isolated in its own RepaintBoundary
+        // Cinematic Finora intro stage isolated in its own RepaintBoundary
         RepaintBoundary(
           child: Focus(
             autofocus: true,
