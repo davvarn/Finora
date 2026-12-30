@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/localization.dart';
 import '../../core/models.dart';
+import '../../core/pro_service.dart';
 import '../../core/session.dart';
 import '../widgets/bookcase_view.dart';
 import '../widgets/cards.dart';
 import '../widgets/genre_picker_sheet.dart';
+import '../widgets/pro_and_kofi_widgets.dart';
 import '../widgets/reorder_libraries_dialog.dart';
 import '../widgets/server_offline_view.dart';
 import '../widgets/track_picker.dart';
@@ -264,6 +266,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
 
     final asyncItems = ref.watch(libraryItemsProvider(query));
+    final isPro = ref.watch(isFinoraProProvider);
     final local = ref.watch(localSettingsProvider);
     final itemsPerRow = local.itemsPerRowFor(_libraryKey);
     final size = MediaQuery.sizeOf(context);
@@ -465,12 +468,29 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                     style: FilledButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
                                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                      backgroundColor: _bookcaseMode ? Theme.of(context).colorScheme.primary : null,
-                                      foregroundColor: _bookcaseMode ? Colors.white : null,
+                                      backgroundColor: (_bookcaseMode && isPro) ? Theme.of(context).colorScheme.primary : null,
+                                      foregroundColor: (_bookcaseMode && isPro) ? Colors.white : null,
                                     ),
-                                    onPressed: () => setState(() => _bookcaseMode = !_bookcaseMode),
-                                    icon: Icon(_bookcaseMode ? Icons.grid_view_rounded : Icons.shelves, size: 15),
-                                    label: Text(_bookcaseMode ? tr(ref, 'view_grid') : tr(ref, 'view_bookcase'), style: const TextStyle(fontSize: 12.5)),
+                                    onPressed: () {
+                                      if (!isPro) {
+                                        FinoraProDialog.show(context);
+                                        return;
+                                      }
+                                      setState(() => _bookcaseMode = !_bookcaseMode);
+                                    },
+                                    icon: Icon(
+                                      (_bookcaseMode && isPro)
+                                          ? Icons.grid_view_rounded
+                                          : (isPro ? Icons.shelves : Icons.workspace_premium_rounded),
+                                      size: 15,
+                                      color: !isPro ? const Color(0xFFFFC83D) : null,
+                                    ),
+                                    label: Text(
+                                      (_bookcaseMode && isPro)
+                                          ? tr(ref, 'view_grid')
+                                          : (isPro ? tr(ref, 'view_bookcase') : '${tr(ref, 'view_bookcase')} · PRO'),
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -532,12 +552,28 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                 ),
                                 FilledButton.tonalIcon(
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: _bookcaseMode ? Theme.of(context).colorScheme.primary : null,
-                                    foregroundColor: _bookcaseMode ? Colors.white : null,
+                                    backgroundColor: (_bookcaseMode && isPro) ? Theme.of(context).colorScheme.primary : null,
+                                    foregroundColor: (_bookcaseMode && isPro) ? Colors.white : null,
                                   ),
-                                  onPressed: () => setState(() => _bookcaseMode = !_bookcaseMode),
-                                  icon: Icon(_bookcaseMode ? Icons.grid_view_rounded : Icons.shelves, size: 16),
-                                  label: Text(_bookcaseMode ? tr(ref, 'view_grid') : tr(ref, 'view_bookcase')),
+                                  onPressed: () {
+                                    if (!isPro) {
+                                      FinoraProDialog.show(context);
+                                      return;
+                                    }
+                                    setState(() => _bookcaseMode = !_bookcaseMode);
+                                  },
+                                  icon: Icon(
+                                    (_bookcaseMode && isPro)
+                                        ? Icons.grid_view_rounded
+                                        : (isPro ? Icons.shelves : Icons.workspace_premium_rounded),
+                                    size: 16,
+                                    color: !isPro ? const Color(0xFFFFC83D) : null,
+                                  ),
+                                  label: Text(
+                                    (_bookcaseMode && isPro)
+                                        ? tr(ref, 'view_grid')
+                                        : (isPro ? tr(ref, 'view_bookcase') : '${tr(ref, 'view_bookcase')} · PRO'),
+                                  ),
                                 ),
                               ],
                             ),
@@ -554,7 +590,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     ),
                   ),
                 )
-              else if (_bookcaseMode)
+              else if (_bookcaseMode && isPro)
                 SliverFillRemaining(
                   hasScrollBody: true,
                   child: BookcaseLibraryView(items: items),

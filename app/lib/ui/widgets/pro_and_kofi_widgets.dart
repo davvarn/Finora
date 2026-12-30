@@ -565,6 +565,8 @@ class _FinoraProDialogState extends ConsumerState<FinoraProDialog> {
                 style: const TextStyle(color: Colors.white70, fontSize: 13.5),
               ),
               const SizedBox(height: 14),
+              _ProFeatureBullet(text: tr(ref, 'pro_feat_bookcase')),
+              const SizedBox(height: 8),
               _ProFeatureBullet(text: tr(ref, 'pro_feat_1')),
               const SizedBox(height: 8),
               _ProFeatureBullet(text: tr(ref, 'pro_feat_2')),
