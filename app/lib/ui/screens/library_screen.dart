@@ -402,6 +402,39 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                     style: FilledButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
                                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                      backgroundColor: (_bookcaseMode && canUseBookcase) ? Theme.of(context).colorScheme.primary : null,
+                                      foregroundColor: (_bookcaseMode && canUseBookcase) ? Colors.white : null,
+                                    ),
+                                    onPressed: () {
+                                      if (!canUseBookcase) {
+                                        FinoraProDialog.show(context);
+                                        return;
+                                      }
+                                      setState(() => _bookcaseMode = !_bookcaseMode);
+                                    },
+                                    icon: Icon(
+                                      (_bookcaseMode && canUseBookcase)
+                                          ? Icons.grid_view_rounded
+                                          : (canUseBookcase ? Icons.shelves : Icons.workspace_premium_rounded),
+                                      size: 15,
+                                      color: !canUseBookcase ? const Color(0xFFFFC83D) : null,
+                                    ),
+                                    label: Text(
+                                      (_bookcaseMode && canUseBookcase)
+                                          ? tr(ref, 'view_grid')
+                                          : (isPro
+                                              ? tr(ref, 'view_bookcase')
+                                              : (canUseBookcase
+                                                  ? '${tr(ref, 'view_bookcase')} (Beta)'
+                                                  : '${tr(ref, 'view_bookcase')} · PRO')),
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton.tonalIcon(
+                                    style: FilledButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                     ),
                                     onPressed: _showGenreDialog,
                                     icon: Icon(
@@ -412,22 +445,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                     label: Text(effectiveGenre ?? tr(ref, 'all_categories'), style: const TextStyle(fontSize: 12.5)),
                                   ),
                                   const SizedBox(width: 8),
-                                  if (isLibrariesTab) ...[
-                                    FilledButton.tonalIcon(
-                                      style: FilledButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                      ),
-                                      onPressed: () {
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute(builder: (_) => const LiveTvScreen()),
-                                        );
-                                      },
-                                      icon: const Icon(Icons.live_tv_rounded, size: 15),
-                                      label: Text(tr(ref, 'live_tv_title'), style: const TextStyle(fontSize: 12.5)),
-                                    ),
-                                    const SizedBox(width: 8),
-                                  ],
                                   FilledButton.tonalIcon(
                                     style: FilledButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
@@ -465,39 +482,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                     onPressed: () => _showItemsPerRowDialog(displayedPerRow, isPhone: true),
                                     icon: const Icon(Icons.grid_view_rounded, size: 15),
                                     label: Text('$displayedPerRow ${tr(ref, 'items_per_row_short')}', style: const TextStyle(fontSize: 12.5)),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  FilledButton.tonalIcon(
-                                    style: FilledButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                      backgroundColor: (_bookcaseMode && canUseBookcase) ? Theme.of(context).colorScheme.primary : null,
-                                      foregroundColor: (_bookcaseMode && canUseBookcase) ? Colors.white : null,
-                                    ),
-                                    onPressed: () {
-                                      if (!canUseBookcase) {
-                                        FinoraProDialog.show(context);
-                                        return;
-                                      }
-                                      setState(() => _bookcaseMode = !_bookcaseMode);
-                                    },
-                                    icon: Icon(
-                                      (_bookcaseMode && canUseBookcase)
-                                          ? Icons.grid_view_rounded
-                                          : (canUseBookcase ? Icons.shelves : Icons.workspace_premium_rounded),
-                                      size: 15,
-                                      color: !canUseBookcase ? const Color(0xFFFFC83D) : null,
-                                    ),
-                                    label: Text(
-                                      (_bookcaseMode && canUseBookcase)
-                                          ? tr(ref, 'view_grid')
-                                          : (isPro
-                                              ? tr(ref, 'view_bookcase')
-                                              : (canUseBookcase
-                                                  ? '${tr(ref, 'view_bookcase')} (Beta)'
-                                                  : '${tr(ref, 'view_bookcase')} · PRO')),
-                                      style: const TextStyle(fontSize: 12.5),
-                                    ),
                                   ),
                                 ],
                               ),
