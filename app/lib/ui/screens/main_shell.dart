@@ -44,11 +44,11 @@ class _MainShellState extends ConsumerState<MainShell> {
     });
   }
 
-  final FocusScopeNode _topNavFocusScope = FocusScopeNode(debugLabel: 'TopNavFocusScope');
+  final FocusNode _topNavFallbackFocusNode = FocusNode(debugLabel: 'TopNavFallback');
 
   @override
   void dispose() {
-    _topNavFocusScope.dispose();
+    _topNavFallbackFocusNode.dispose();
     _shortcutSub?.cancel();
     super.dispose();
   }
@@ -169,27 +169,25 @@ class _MainShellState extends ConsumerState<MainShell> {
                 Column(
                   children: [
                     // Netflix-inspired Top Navigation Bar
-                    FocusScope(
-                      node: _topNavFocusScope,
-                      child: _NetflixTopNavBar(
-                        selectedIndex: _currentIndex,
-                        onSelect: _onTabSelected,
-                        onOpenSyncPlay: () => showSyncPlayDialog(context),
-                      ),
+                    _NetflixTopNavBar(
+                      selectedIndex: _currentIndex,
+                      onSelect: _onTabSelected,
+                      onOpenSyncPlay: () => showSyncPlayDialog(context),
+                      primaryNavFocusNode: _topNavFallbackFocusNode,
                     ),
                     // Screen Content
                     Expanded(
                       child: Focus(
+                        canRequestFocus: false,
                         skipTraversal: true,
                         onKeyEvent: (node, event) {
                           if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
                             final cur = FocusManager.instance.primaryFocus;
-                            if (cur != null && !_topNavFocusScope.isFirstFocus) {
-                              final moved = cur.focusInDirection(TraversalDirection.up);
-                              if (moved) return KeyEventResult.handled;
+                            if (cur != null && cur.focusInDirection(TraversalDirection.up)) {
+                              return KeyEventResult.handled;
                             }
-                            if (_topNavFocusScope.canRequestFocus) {
-                              _topNavFocusScope.requestFocus();
+                            if (_topNavFallbackFocusNode.canRequestFocus) {
+                              _topNavFallbackFocusNode.requestFocus();
                               return KeyEventResult.handled;
                             }
                           }
@@ -435,11 +433,13 @@ class _NetflixTopNavBar extends ConsumerWidget {
     required this.selectedIndex,
     required this.onSelect,
     required this.onOpenSyncPlay,
+    this.primaryNavFocusNode,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelect;
   final VoidCallback onOpenSyncPlay;
+  final FocusNode? primaryNavFocusNode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -498,6 +498,7 @@ class _NetflixTopNavBar extends ConsumerWidget {
 
           // 2. Navigation Category Pills: Hem, Serier, Filmer, Bibliotek
           _TopNavPill(
+            focusNode: (selectedIndex == 0 || selectedIndex > 3) ? primaryNavFocusNode : null,
             label: tr(ref, 'nav_home'),
             selected: selectedIndex == 0,
             accent: accent,
@@ -505,6 +506,7 @@ class _NetflixTopNavBar extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
           _TopNavPill(
+            focusNode: selectedIndex == 1 ? primaryNavFocusNode : null,
             label: tr(ref, 'nav_shows'),
             selected: selectedIndex == 1,
             accent: accent,
@@ -512,6 +514,7 @@ class _NetflixTopNavBar extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
           _TopNavPill(
+            focusNode: selectedIndex == 2 ? primaryNavFocusNode : null,
             label: tr(ref, 'nav_movies'),
             selected: selectedIndex == 2,
             accent: accent,
@@ -519,6 +522,7 @@ class _NetflixTopNavBar extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
           _TopNavPill(
+            focusNode: selectedIndex == 3 ? primaryNavFocusNode : null,
             label: tr(ref, 'nav_libraries'),
             selected: selectedIndex == 3,
             accent: accent,
@@ -911,12 +915,14 @@ class _DemoModeBadge extends StatelessWidget {
 /// Category Pill for Top Navigation Bar
 class _TopNavPill extends StatefulWidget {
   const _TopNavPill({
+    this.focusNode,
     required this.label,
     required this.selected,
     required this.accent,
     required this.onPressed,
   });
 
+  final FocusNode? focusNode;
   final String label;
   final bool selected;
   final Color accent;
@@ -938,6 +944,7 @@ class _TopNavPillState extends State<_TopNavPill> {
         : (active ? Colors.white.withValues(alpha: 0.18) : Colors.transparent);
 
     return Focus(
+      focusNode: widget.focusNode,
       onFocusChange: (f) => setState(() => _focused = f),
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent &&
