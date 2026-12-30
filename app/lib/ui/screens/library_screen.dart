@@ -267,6 +267,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
     final asyncItems = ref.watch(libraryItemsProvider(query));
     final isPro = ref.watch(isFinoraProProvider);
+    // Open Beta testers get free preview access to the 3D Bookcase; set to false for full Pro gating post-beta.
+    final bookcaseBetaPreview = DateTime.now().year >= 0; // true during Open Beta
+    final canUseBookcase = isPro || bookcaseBetaPreview;
     final local = ref.watch(localSettingsProvider);
     final itemsPerRow = local.itemsPerRowFor(_libraryKey);
     final size = MediaQuery.sizeOf(context);
@@ -468,27 +471,31 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                     style: FilledButton.styleFrom(
                                       visualDensity: VisualDensity.compact,
                                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                      backgroundColor: (_bookcaseMode && isPro) ? Theme.of(context).colorScheme.primary : null,
-                                      foregroundColor: (_bookcaseMode && isPro) ? Colors.white : null,
+                                      backgroundColor: (_bookcaseMode && canUseBookcase) ? Theme.of(context).colorScheme.primary : null,
+                                      foregroundColor: (_bookcaseMode && canUseBookcase) ? Colors.white : null,
                                     ),
                                     onPressed: () {
-                                      if (!isPro) {
+                                      if (!canUseBookcase) {
                                         FinoraProDialog.show(context);
                                         return;
                                       }
                                       setState(() => _bookcaseMode = !_bookcaseMode);
                                     },
                                     icon: Icon(
-                                      (_bookcaseMode && isPro)
+                                      (_bookcaseMode && canUseBookcase)
                                           ? Icons.grid_view_rounded
-                                          : (isPro ? Icons.shelves : Icons.workspace_premium_rounded),
+                                          : (canUseBookcase ? Icons.shelves : Icons.workspace_premium_rounded),
                                       size: 15,
-                                      color: !isPro ? const Color(0xFFFFC83D) : null,
+                                      color: !canUseBookcase ? const Color(0xFFFFC83D) : null,
                                     ),
                                     label: Text(
-                                      (_bookcaseMode && isPro)
+                                      (_bookcaseMode && canUseBookcase)
                                           ? tr(ref, 'view_grid')
-                                          : (isPro ? tr(ref, 'view_bookcase') : '${tr(ref, 'view_bookcase')} · PRO'),
+                                          : (isPro
+                                              ? tr(ref, 'view_bookcase')
+                                              : (canUseBookcase
+                                                  ? '${tr(ref, 'view_bookcase')} (Beta)'
+                                                  : '${tr(ref, 'view_bookcase')} · PRO')),
                                       style: const TextStyle(fontSize: 12.5),
                                     ),
                                   ),
@@ -552,27 +559,31 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                 ),
                                 FilledButton.tonalIcon(
                                   style: FilledButton.styleFrom(
-                                    backgroundColor: (_bookcaseMode && isPro) ? Theme.of(context).colorScheme.primary : null,
-                                    foregroundColor: (_bookcaseMode && isPro) ? Colors.white : null,
+                                    backgroundColor: (_bookcaseMode && canUseBookcase) ? Theme.of(context).colorScheme.primary : null,
+                                    foregroundColor: (_bookcaseMode && canUseBookcase) ? Colors.white : null,
                                   ),
                                   onPressed: () {
-                                    if (!isPro) {
+                                    if (!canUseBookcase) {
                                       FinoraProDialog.show(context);
                                       return;
                                     }
                                     setState(() => _bookcaseMode = !_bookcaseMode);
                                   },
                                   icon: Icon(
-                                    (_bookcaseMode && isPro)
+                                    (_bookcaseMode && canUseBookcase)
                                         ? Icons.grid_view_rounded
-                                        : (isPro ? Icons.shelves : Icons.workspace_premium_rounded),
+                                        : (canUseBookcase ? Icons.shelves : Icons.workspace_premium_rounded),
                                     size: 16,
-                                    color: !isPro ? const Color(0xFFFFC83D) : null,
+                                    color: !canUseBookcase ? const Color(0xFFFFC83D) : null,
                                   ),
                                   label: Text(
-                                    (_bookcaseMode && isPro)
+                                    (_bookcaseMode && canUseBookcase)
                                         ? tr(ref, 'view_grid')
-                                        : (isPro ? tr(ref, 'view_bookcase') : '${tr(ref, 'view_bookcase')} · PRO'),
+                                        : (isPro
+                                            ? tr(ref, 'view_bookcase')
+                                            : (canUseBookcase
+                                                ? '${tr(ref, 'view_bookcase')} (Beta)'
+                                                : '${tr(ref, 'view_bookcase')} · PRO')),
                                   ),
                                 ),
                               ],
@@ -590,7 +601,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     ),
                   ),
                 )
-              else if (_bookcaseMode && isPro)
+              else if (_bookcaseMode && canUseBookcase)
                 SliverFillRemaining(
                   hasScrollBody: true,
                   child: BookcaseLibraryView(items: items),
