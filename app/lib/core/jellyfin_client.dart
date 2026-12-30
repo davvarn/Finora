@@ -137,6 +137,20 @@ class JellyfinClient {
     userId = r.data['User']['Id'];
   }
 
+  /// Authorize a pending Quick Connect code from an already authenticated session.
+  Future<bool> quickConnectAuthorize(String code) async {
+    final cleaned = code.trim();
+    if (cleaned.isEmpty) return false;
+    final r = await _dio.post(
+      '/QuickConnect/Authorize',
+      queryParameters: {
+        'code': cleaned,
+        if (userId != null && userId!.isNotEmpty) 'userId': userId,
+      },
+    );
+    return r.data == true;
+  }
+
   Future<Map<String, dynamic>> currentUser() async =>
       Map<String, dynamic>.from(
         (await _dio.get(

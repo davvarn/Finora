@@ -558,6 +558,15 @@ const Map<String, Map<String, String>> appTranslations = {
     'active_profile_header': 'Active Profile (Who is watching)',
     'default_auto_login_profile': 'Default Auto-Login Profile',
     'active_profile_label': 'Active Profile',
+    'quick_connect_title': 'Quick Connect',
+    'quick_connect_desc': 'Authorize another device (like your Android TV) using its 6-digit code',
+    'quick_connect_btn': 'Authorize Device',
+    'quick_connect_dialog_title': 'Authorize Quick Connect',
+    'quick_connect_dialog_hint': 'Enter the 6-digit code shown on your TV or other device.',
+    'quick_connect_code_label': 'Quick Connect Code',
+    'quick_connect_authorize_btn': 'Authorize',
+    'quick_connect_success': 'Device authorized! Your TV will sign in shortly.',
+    'quick_connect_failed': 'Could not authorize code. Check that the code is valid and Quick Connect is enabled on the server.',
   },
 
   // Swedish (Svenska)
@@ -990,6 +999,15 @@ const Map<String, Map<String, String>> appTranslations = {
     'active_profile_header': 'Aktiv profil (Vem tittar)',
     'default_auto_login_profile': 'Standardprofil för auto-inloggning',
     'active_profile_label': 'Aktiv profil',
+    'quick_connect_title': 'Quick Connect',
+    'quick_connect_desc': 'Godkänn en annan enhet (t.ex. din Android TV) med dess 6-siffriga kod',
+    'quick_connect_btn': 'Verifiera enhet',
+    'quick_connect_dialog_title': 'Godkänn Quick Connect',
+    'quick_connect_dialog_hint': 'Ange den 6-siffriga koden som visas på din TV eller andra enhet.',
+    'quick_connect_code_label': 'Quick Connect-kod',
+    'quick_connect_authorize_btn': 'Godkänn',
+    'quick_connect_success': 'Enheten är verifierad! Din TV loggar in strax.',
+    'quick_connect_failed': 'Kunde inte godkänna koden. Kontrollera att koden stämmer och att Quick Connect är aktiverat på servern.',
   },
 
   // Spanish (Español)

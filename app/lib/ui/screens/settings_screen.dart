@@ -373,6 +373,67 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       ),
+      const SizedBox(height: 16),
+      Card(
+        color: const Color(0xFF16161D),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final narrow = constraints.maxWidth < 430;
+              final info = Row(
+                children: [
+                  const Icon(Icons.qr_code_2_rounded, size: 24, color: Colors.white70),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr(ref, 'quick_connect_title'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tr(ref, 'quick_connect_desc'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white54, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+              final btn = FilledButton.tonalIcon(
+                onPressed: () => _showQuickConnectAuthorizeDialog(context, ref),
+                icon: const Icon(Icons.tv_rounded, size: 16),
+                label: Text(tr(ref, 'quick_connect_btn')),
+              );
+              if (narrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    info,
+                    const SizedBox(height: 10),
+                    Align(alignment: Alignment.centerRight, child: btn),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: info),
+                  const SizedBox(width: 12),
+                  btn,
+                ],
+              );
+            },
+          ),
+        ),
+      ),
       if (!kIsPlayStoreBuild) ...[
         const SizedBox(height: 24),
         _SectionHeader(title: tr(ref, 'support_section')),
@@ -1248,6 +1309,123 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         );
       },
     );
+  }
+
+  Future<void> _showQuickConnectAuthorizeDialog(BuildContext context, WidgetRef ref) async {
+    final api = ref.read(clientProvider);
+    if (api == null) return;
+    final controller = TextEditingController();
+    var submitting = false;
+    String? errorMsg;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setStateDialog) {
+            Future<void> submit() async {
+              final code = controller.text.trim();
+              if (code.isEmpty || submitting) return;
+              setStateDialog(() {
+                submitting = true;
+                errorMsg = null;
+              });
+              try {
+                final ok = await api.quickConnectAuthorize(code);
+                if (!ctx.mounted) return;
+                if (ok) {
+                  Navigator.pop(ctx);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(tr(ref, 'quick_connect_success')),
+                        backgroundColor: Colors.green.shade700,
+                      ),
+                    );
+                  }
+                } else {
+                  setStateDialog(() {
+                    submitting = false;
+                    errorMsg = tr(ref, 'quick_connect_failed');
+                  });
+                }
+              } catch (_) {
+                if (!ctx.mounted) return;
+                setStateDialog(() {
+                  submitting = false;
+                  errorMsg = tr(ref, 'quick_connect_failed');
+                });
+              }
+            }
+
+            return AlertDialog(
+              backgroundColor: const Color(0xFF16161D),
+              title: Row(
+                children: [
+                  const Icon(Icons.qr_code_2_rounded, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(tr(ref, 'quick_connect_dialog_title'))),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr(ref, 'quick_connect_dialog_hint'),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    maxLength: 12,
+                    onSubmitted: (_) => submit(),
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 4,
+                    ),
+                    textAlign: TextAlign.center,
+                    decoration: InputDecoration(
+                      labelText: tr(ref, 'quick_connect_code_label'),
+                      counterText: '',
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  if (errorMsg != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      errorMsg!,
+                      style: const TextStyle(color: Colors.redAccent, fontSize: 12.5),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: submitting ? null : () => Navigator.pop(ctx),
+                  child: Text(tr(ref, 'cancel')),
+                ),
+                FilledButton(
+                  onPressed: submitting ? null : submit,
+                  child: submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(tr(ref, 'quick_connect_authorize_btn')),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    controller.dispose();
   }
 }
 

@@ -812,6 +812,7 @@ class FinoraDemoBackend {
     }
 
     if (path == '/QuickConnect/Enabled') return false;
+    if (path == '/QuickConnect/Authorize') return true;
 
     if (path == '/Sessions') {
       return [
