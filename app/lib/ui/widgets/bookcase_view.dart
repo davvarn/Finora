@@ -1080,12 +1080,12 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
           if (inWatching)
             Positioned(
               top: -7,
-              right: 5,
+              right: 2,
               child: ClipPath(
                 clipper: _RibbonClipper(),
                 child: Container(
-                  width: 9,
-                  height: 26,
+                  width: 7.5,
+                  height: 24,
                   decoration: const BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,

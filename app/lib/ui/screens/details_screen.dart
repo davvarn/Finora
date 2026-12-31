@@ -552,6 +552,22 @@ class _DetailsBodyState extends ConsumerState<_DetailsBody> {
                 if (cfg.features.showRatings && rtData?.metacriticScore != null)
                   _Pill('MC ${rtData!.metacriticScore}'),
                 for (final m in meta) Text(m, style: const TextStyle(color: Colors.white70)),
+                if ((item.runTimeTicks ?? 0) > 0 && !item.isSeries)
+                  Builder(
+                    builder: (context) {
+                      final totalTicks = item.runTimeTicks ?? 0;
+                      final remTicks = (totalTicks - resumeTicks).clamp(0, totalTicks);
+                      final remMs = remTicks ~/ 10000;
+                      if (remMs <= 60000) return const SizedBox.shrink();
+                      final end = DateTime.now().add(Duration(milliseconds: remMs));
+                      final hh = end.hour.toString().padLeft(2, '0');
+                      final mm = end.minute.toString().padLeft(2, '0');
+                      return _Pill(
+                        tr(ref, 'ends_at_time').replaceAll('{time}', '$hh:$mm'),
+                        icon: Icons.schedule_rounded,
+                      );
+                    },
+                  ),
                 if (src?.resolutionLabel != null) _Pill(src!.resolutionLabel!),
                 if (src != null && src.subtitleStreams.isNotEmpty)
                   _Pill('CC ${src.subtitleStreams.length}', icon: Icons.closed_caption),

@@ -34,16 +34,16 @@ ThemeData buildTheme(Color accent) {
         padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
         shape: WidgetStateProperty.resolveWith((states) {
           return RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
             side: states.contains(WidgetState.focused)
-                ? BorderSide(color: accent, width: 3)
-                : const BorderSide(color: Colors.transparent, width: 3),
+                ? const BorderSide(color: Colors.white, width: 2.2)
+                : const BorderSide(color: Colors.transparent, width: 2.2),
           );
         }),
         elevation: WidgetStateProperty.resolveWith((states) {
           return states.contains(WidgetState.focused) ? 8 : 0;
         }),
-        shadowColor: WidgetStateProperty.all(accent.withValues(alpha: 0.8)),
+        shadowColor: WidgetStateProperty.all(accent.withValues(alpha: 0.75)),
         textStyle: WidgetStateProperty.all(const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
       ),
     ),
@@ -53,22 +53,22 @@ ThemeData buildTheme(Color accent) {
         foregroundColor: WidgetStateProperty.all(Colors.white),
         shape: WidgetStateProperty.resolveWith((states) {
           return RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
             side: states.contains(WidgetState.focused)
-                ? BorderSide(color: accent, width: 3)
-                : const BorderSide(color: Colors.white38, width: 1.5),
+                ? const BorderSide(color: Colors.white, width: 2.0)
+                : const BorderSide(color: Colors.white24, width: 2.0),
           );
         }),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.focused)) {
-            return accent.withValues(alpha: 0.35);
+            return accent.withValues(alpha: 0.32);
           }
-          return Colors.transparent;
+          return Colors.white.withValues(alpha: 0.04);
         }),
         elevation: WidgetStateProperty.resolveWith((states) {
           return states.contains(WidgetState.focused) ? 6 : 0;
         }),
-        shadowColor: WidgetStateProperty.all(accent.withValues(alpha: 0.7)),
+        shadowColor: WidgetStateProperty.all(accent.withValues(alpha: 0.65)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -77,15 +77,15 @@ ThemeData buildTheme(Color accent) {
         foregroundColor: WidgetStateProperty.all(Colors.white),
         shape: WidgetStateProperty.resolveWith((states) {
           return RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(12),
             side: states.contains(WidgetState.focused)
-                ? BorderSide(color: accent, width: 2.5)
-                : const BorderSide(color: Colors.transparent, width: 2.5),
+                ? const BorderSide(color: Colors.white, width: 2.0)
+                : const BorderSide(color: Colors.transparent, width: 2.0),
           );
         }),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.focused)) {
-            return accent.withValues(alpha: 0.3);
+            return accent.withValues(alpha: 0.28);
           }
           return Colors.transparent;
         }),
@@ -93,6 +93,23 @@ ThemeData buildTheme(Color accent) {
           return states.contains(WidgetState.focused) ? 4 : 0;
         }),
         shadowColor: WidgetStateProperty.all(accent.withValues(alpha: 0.6)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: const Color(0xFF12131C),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+      ),
+    ),
+    cardTheme: CardThemeData(
+      color: const Color(0xFF14151E),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(

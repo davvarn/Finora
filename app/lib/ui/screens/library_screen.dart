@@ -287,36 +287,40 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       textStyle: TextStyle(fontSize: isPhone ? 12.5 : 13, fontWeight: FontWeight.w600),
     );
 
+    final hideRedundantTvAppBar = wide && widget.parentId == null;
+
     return Scaffold(
       backgroundColor: local.ambientBackdrop ? Colors.transparent : null,
-      appBar: AppBar(
-        title: Text(_displayTitle(ref), style: const TextStyle(fontWeight: FontWeight.w700)),
-        actions: [
-          if (isLibrariesTabScreen)
-            Padding(
-              padding: EdgeInsets.only(right: isPhone ? 12 : 24),
-              child: isPhone
-                  ? IconButton(
-                      tooltip: tr(ref, 'settings_reorder_libraries'),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.08),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-                        ),
-                      ),
-                      onPressed: () => ReorderLibrariesDialog.show(context),
-                      icon: const Icon(Icons.swap_vert_rounded, size: 20),
-                    )
-                  : FilledButton.tonalIcon(
-                      style: pillStyle,
-                      onPressed: () => ReorderLibrariesDialog.show(context),
-                      icon: const Icon(Icons.swap_vert_rounded, size: 16),
-                      label: Text(tr(ref, 'settings_reorder_libraries')),
-                    ),
+      appBar: hideRedundantTvAppBar
+          ? null
+          : AppBar(
+              title: Text(_displayTitle(ref), style: const TextStyle(fontWeight: FontWeight.w700)),
+              actions: [
+                if (isLibrariesTabScreen)
+                  Padding(
+                    padding: EdgeInsets.only(right: isPhone ? 12 : 24),
+                    child: isPhone
+                        ? IconButton(
+                            tooltip: tr(ref, 'settings_reorder_libraries'),
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.white.withValues(alpha: 0.08),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                              ),
+                            ),
+                            onPressed: () => ReorderLibrariesDialog.show(context),
+                            icon: const Icon(Icons.swap_vert_rounded, size: 20),
+                          )
+                        : FilledButton.tonalIcon(
+                            style: pillStyle,
+                            onPressed: () => ReorderLibrariesDialog.show(context),
+                            icon: const Icon(Icons.swap_vert_rounded, size: 16),
+                            label: Text(tr(ref, 'settings_reorder_libraries')),
+                          ),
+                  ),
+              ],
             ),
-        ],
-      ),
       body: asyncItems.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => ServerOfflineView(
@@ -507,7 +511,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                   ),
                                   label: Text('${tr(ref, 'sort_by')}: ${_sortLabel(_sortBy)}'),
                                 ),
-                                if (isLibrariesTab)
+                                if (isLibrariesTab) ...[
                                   FilledButton.tonalIcon(
                                     style: pillStyle,
                                     onPressed: () {
@@ -518,6 +522,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                     icon: const Icon(Icons.live_tv_rounded, size: 15, color: Colors.white70),
                                     label: Text(tr(ref, 'live_tv_title')),
                                   ),
+                                  if (hideRedundantTvAppBar)
+                                    FilledButton.tonalIcon(
+                                      style: pillStyle,
+                                      onPressed: () => ReorderLibrariesDialog.show(context),
+                                      icon: const Icon(Icons.swap_vert_rounded, size: 15, color: Colors.white70),
+                                      label: Text(tr(ref, 'settings_reorder_libraries')),
+                                    ),
+                                ],
                                 if (!useBookcase)
                                   FilledButton.tonalIcon(
                                     style: pillStyle,

@@ -392,7 +392,16 @@ class MediaRow extends ConsumerWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(pad, 4, pad, 8),
             child: Row(children: [
-              Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+              Container(
+                width: 3.5,
+                height: 18,
+                margin: const EdgeInsets.only(right: 10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, letterSpacing: 0.2)),
               const Spacer(),
               if (onSeeAll != null)
                 TextButton(onPressed: onSeeAll, child: Text(tr(ref, 'see_all'))),
