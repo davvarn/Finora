@@ -405,6 +405,12 @@ class FinoraDemoBackend {
       ],
       'Overview':
           'When an unmanned research vessel drifts into a quiet Norwegian fjord during midnight sun season, a local harbor inspector uncovers decades-old maritime secrets.',
+      'People': const [
+        {'Name': 'Ingrid Solheim', 'Type': 'Actor', 'Role': 'Inspector Maja'},
+        {'Name': 'Henrik Dalen', 'Type': 'Actor', 'Role': 'Captain Tor'},
+        {'Name': 'Mads Lind', 'Type': 'Actor', 'Role': 'Dr. Erik Voss'},
+        {'Name': 'Sofie Eide', 'Type': 'Actor', 'Role': 'Nora'},
+      ],
       'ChildCount': 1,
       'ImageTags': {'Primary': 'v1', 'Thumb': 'v1'},
       'BackdropImageTags': ['bg1'],

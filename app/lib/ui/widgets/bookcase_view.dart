@@ -1357,8 +1357,7 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
 
     final actors = fullItem.people
         .where((p) => p.type == 'Actor' && p.name.isNotEmpty)
-        .take(5)
-        .map((p) => p.name)
+        .take(6)
         .toList();
 
     final caseWidget = GestureDetector(
@@ -1607,36 +1606,6 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
             ),
           ),
         ],
-        if (actors.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: '${tr(ref, 'cast_label')}: ',
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                  TextSpan(
-                    text: actors.join(', '),
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.88),
-                      fontSize: 12.5,
-                    ),
-                  ),
-                ],
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: isWide ? TextAlign.left : TextAlign.center,
-            ),
-          ),
-        ],
         const SizedBox(height: 18),
         Wrap(
           spacing: 10,
@@ -1706,26 +1675,99 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
                       ),
                     ],
                   ),
-                  child: isWide
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            caseWidget,
-                            const SizedBox(width: 36),
-                            details,
-                          ],
-                        )
-                      : SingleChildScrollView(
-                          child: Column(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (isWide)
+                          Row(
                             mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               caseWidget,
-                              const SizedBox(height: 18),
+                              const SizedBox(width: 36),
                               details,
                             ],
+                          )
+                        else ...[
+                          Center(child: caseWidget),
+                          const SizedBox(height: 18),
+                          details,
+                        ],
+                        if (actors.isNotEmpty) ...[
+                          const SizedBox(height: 20),
+                          Divider(height: 1, color: Colors.white.withValues(alpha: 0.10)),
+                          const SizedBox(height: 14),
+                          Text(
+                            tr(ref, 'cast_label').toUpperCase(),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.2,
+                              color: Colors.white54,
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final actor in actors)
+                                Container(
+                                  padding: const EdgeInsets.fromLTRB(6, 5, 11, 5),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.06),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      CircleAvatar(
+                                        radius: 11,
+                                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.28),
+                                        child: Text(
+                                          actor.name[0].toUpperCase(),
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            actor.name,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          if (actor.role != null && actor.role!.isNotEmpty)
+                                            Text(
+                                              actor.role!,
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.white54,
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
