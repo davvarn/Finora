@@ -35,10 +35,10 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
   bool _flippedToBack = false;
   String _shelfFilter = 'grouped'; // 'grouped' | 'watching' | 'favorites' | 'all'
 
-  static const double _slotWidth = 50.0;
-  static const double _activeSlotWidthTv = 196.0;
-  static const double _activeSlotWidthPhone = 166.0;
-  static const double _dividerWidth = 32.0;
+  static const double _slotWidth = 48.0;
+  static const double _activeSlotWidthTv = 224.0;
+  static const double _activeSlotWidthPhone = 186.0;
+  static const double _dividerWidth = 30.0;
 
   @override
   void dispose() {
@@ -234,49 +234,62 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                   : ImageFilter.blur(sigmaX: 0, sigmaY: 0),
               child: Column(
                 children: [
-                  // Shelf Mode Chips
+                  // Integrated Segmented Shelf Mode Bar
                   Padding(
-                    padding: EdgeInsets.fromLTRB(isTv ? 36 : 16, 10, isTv ? 36 : 16, 6),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          _ModeChip(
-                            label: tr(ref, 'bookcase_dividers'),
-                            selected: _shelfFilter == 'grouped',
-                            onTap: () => setState(() {
-                              _shelfFilter = 'grouped';
-                              _activeIndex = 0;
-                            }),
+                    padding: EdgeInsets.fromLTRB(isTv ? 36 : 16, 4, isTv ? 36 : 16, 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.11)),
                           ),
-                          const SizedBox(width: 8),
-                          _ModeChip(
-                            label: tr(ref, 'bookcase_watching'),
-                            selected: _shelfFilter == 'watching',
-                            onTap: () => setState(() {
-                              _shelfFilter = 'watching';
-                              _activeIndex = 0;
-                            }),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _ModeChip(
+                                icon: Icons.view_column_rounded,
+                                label: tr(ref, 'bookcase_dividers'),
+                                selected: _shelfFilter == 'grouped',
+                                onTap: () => setState(() {
+                                  _shelfFilter = 'grouped';
+                                  _activeIndex = 0;
+                                }),
+                              ),
+                              _ModeChip(
+                                icon: Icons.play_circle_outline_rounded,
+                                label: tr(ref, 'bookcase_watching'),
+                                selected: _shelfFilter == 'watching',
+                                onTap: () => setState(() {
+                                  _shelfFilter = 'watching';
+                                  _activeIndex = 0;
+                                }),
+                              ),
+                              _ModeChip(
+                                icon: Icons.star_rounded,
+                                label: tr(ref, 'nav_favorites'),
+                                selected: _shelfFilter == 'favorites',
+                                onTap: () => setState(() {
+                                  _shelfFilter = 'favorites';
+                                  _activeIndex = 0;
+                                }),
+                              ),
+                              _ModeChip(
+                                icon: Icons.apps_rounded,
+                                label: tr(ref, 'filter_all'),
+                                selected: _shelfFilter == 'all',
+                                onTap: () => setState(() {
+                                  _shelfFilter = 'all';
+                                  _activeIndex = 0;
+                                }),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          _ModeChip(
-                            label: '★ ${tr(ref, 'nav_favorites')}',
-                            selected: _shelfFilter == 'favorites',
-                            onTap: () => setState(() {
-                              _shelfFilter = 'favorites';
-                              _activeIndex = 0;
-                            }),
-                          ),
-                          const SizedBox(width: 8),
-                          _ModeChip(
-                            label: tr(ref, 'filter_all'),
-                            selected: _shelfFilter == 'all',
-                            onTap: () => setState(() {
-                              _shelfFilter = 'all';
-                              _activeIndex = 0;
-                            }),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -293,7 +306,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                         : LayoutBuilder(
                             builder: (context, constraints) {
                               final availH = constraints.maxHeight;
-                              final caseHeight = (availH - 76).clamp(160.0, isTv ? 268.0 : 240.0);
+                              final caseHeight = (availH - 64).clamp(185.0, isTv ? 300.0 : 260.0);
                               return Center(
                                 child: Container(
                                   margin: EdgeInsets.symmetric(horizontal: isTv ? 36 : 10, vertical: 2),
@@ -537,21 +550,79 @@ class _ShelfEntry {
   bool get isDivider => dividerLabel != null;
 }
 
-class _ModeChip extends StatelessWidget {
-  const _ModeChip({required this.label, required this.selected, required this.onTap});
+class _ModeChip extends StatefulWidget {
+  const _ModeChip({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
 
   @override
+  State<_ModeChip> createState() => _ModeChipState();
+}
+
+class _ModeChipState extends State<_ModeChip> {
+  bool _focused = false;
+
+  @override
   Widget build(BuildContext context) {
-    return ChoiceChip(
-      label: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-      selected: selected,
-      onSelected: (_) => onTap(),
-      selectedColor: Theme.of(context).colorScheme.primary,
-      backgroundColor: Colors.white10,
-      labelStyle: TextStyle(color: selected ? Colors.white : Colors.white70),
+    final accent = Theme.of(context).colorScheme.primary;
+    return Focus(
+      onFocusChange: (f) => setState(() => _focused = f),
+      onKeyEvent: (_, event) {
+        if (event is KeyDownEvent &&
+            (event.logicalKey == LogicalKeyboardKey.select ||
+                event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
+          widget.onTap();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          decoration: BoxDecoration(
+            color: widget.selected
+                ? accent
+                : (_focused ? Colors.white.withValues(alpha: 0.14) : Colors.transparent),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: _focused ? Colors.white : Colors.transparent,
+              width: 1.5,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                widget.icon,
+                size: 14,
+                color: widget.selected || _focused ? Colors.white : Colors.white60,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                widget.label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: widget.selected || _focused ? Colors.white : Colors.white70,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -680,9 +751,9 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
     final ud = widget.item.userData;
     final inWatching = (ud.playedPercentage ?? 0) > 0 && !ud.played;
     final spineBase = _spineColorFor(widget.item.id);
-    const spineWidth = 44.0;
-    final targetSlotWidth = widget.isActive ? widget.activeWidth : widget.baseWidth;
-    final coverWidth = (widget.activeWidth - spineWidth - 10).clamp(110.0, 170.0);
+    const spineWidth = 42.0;
+    final coverWidth = (widget.caseHeight * 0.62).clamp(118.0, 178.0);
+    final targetSlotWidth = widget.isActive ? (spineWidth + coverWidth + 14) : widget.baseWidth;
 
     // Depth-of-field dimming for non-active neighbors
     final double dofOpacity = widget.isActive
@@ -722,10 +793,11 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
                 duration: const Duration(milliseconds: 420),
                 curve: Curves.easeOutCubic,
                 builder: (context, t, _) {
-                  // Smooth lift + 3D pull-out perspective
+                  // True convex 3D box pull-out:
+                  // Seam is closest to viewer; spine recedes to the left, front cover recedes slightly to the right.
                   final liftY = -10.0 * t;
-                  final spineAngleY = 0.16 * t;
-                  final coverAngleY = -0.22 * t;
+                  final spineAngleY = -0.52 * t;
+                  final coverAngleY = 0.20 * t;
                   final visibleCoverW = coverWidth * t;
 
                   return Transform.translate(
@@ -952,7 +1024,7 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
                                       style: const TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w800,
-                                        letterSpacing: 1.1,
+                                        letterSpacing: 1.0,
                                         color: Colors.white,
                                       ),
                                     ),
@@ -960,21 +1032,6 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
                                 ),
                               ),
                             ),
-                            // Authentic Blu-ray/4K mini spine poster thumbnail
-                            if (widget.posterUrl != null && widget.posterUrl!.isNotEmpty)
-                              Container(
-                                width: 26,
-                                height: 34,
-                                margin: EdgeInsets.only(bottom: inWatching ? 5 : 2),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(1.5),
-                                  border: Border.all(color: Colors.white.withValues(alpha: 0.16), width: 0.6),
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(1),
-                                  child: NetImage(widget.posterUrl, fit: BoxFit.cover),
-                                ),
-                              ),
                             if (inWatching)
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(2),
@@ -983,6 +1040,16 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
                                   minHeight: 3,
                                   backgroundColor: Colors.white24,
                                   color: const Color(0xFFE50914),
+                                ),
+                              )
+                            else
+                              Container(
+                                width: 16,
+                                height: 2,
+                                margin: const EdgeInsets.only(bottom: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.22),
+                                  borderRadius: BorderRadius.circular(1),
                                 ),
                               ),
                           ],
@@ -1107,7 +1174,54 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      NetImage(widget.posterUrl, fallbackText: widget.item.name, fit: BoxFit.cover),
+                      // Rich fallback collector cover when poster is unavailable or still loading
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              _spineColorFor(widget.item.id),
+                              const Color(0xFF141724),
+                              const Color(0xFF0A0C12),
+                            ],
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.item.name.toUpperCase(),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.5,
+                                  color: Colors.white,
+                                  height: 1.15,
+                                ),
+                              ),
+                              if (widget.item.productionYear != null) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${widget.item.productionYear}',
+                                  style: const TextStyle(fontSize: 10.5, color: Colors.white60, fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (widget.posterUrl != null && widget.posterUrl!.isNotEmpty)
+                        Image.network(
+                          widget.posterUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
                       // Spine-hinge shadow on left edge
                       const Positioned(
                         left: 0,
