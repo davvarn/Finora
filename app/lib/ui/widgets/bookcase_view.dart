@@ -9,7 +9,7 @@ import '../../core/localization.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../navigation.dart';
-import '../screens/details_screen.dart' show quickPlay;
+import '../screens/details_screen.dart' show itemProvider, quickPlay;
 import 'images.dart';
 
 /// Studio-grade Interactive 3D Collector's Bookcase View for Movies & Series.
@@ -1301,7 +1301,7 @@ class _RibbonClipper extends CustomClipper<Path> {
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
 
-class _BroughtForwardCaseModal extends ConsumerWidget {
+class _BroughtForwardCaseModal extends ConsumerStatefulWidget {
   const _BroughtForwardCaseModal({
     required this.item,
     required this.posterUrl,
@@ -1321,142 +1321,233 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
   final VoidCallback onOpenFullDetails;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_BroughtForwardCaseModal> createState() => _BroughtForwardCaseModalState();
+}
+
+class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseModal>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ambientCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ambientCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 5600),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ambientCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fullItem = ref.watch(itemProvider(widget.item.id)).value ?? widget.item;
     final size = MediaQuery.sizeOf(context);
     final isWide = size.width > 740;
-    final caseW = isWide ? 196.0 : 152.0;
-    final caseH = isWide ? 294.0 : 228.0;
+    final caseW = isWide ? 202.0 : 156.0;
+    final caseH = isWide ? 302.0 : 234.0;
+
+    // Compute "Ends at HH:mm" if starting/resuming right now
+    String? endsAtLabel;
+    final totalTicks = fullItem.runTimeTicks ?? 0;
+    if (totalTicks > 0 && !fullItem.isSeries) {
+      final resumeTicks = fullItem.userData.playbackPositionTicks;
+      final remainingTicks = (totalTicks - resumeTicks).clamp(0, totalTicks);
+      final remainingMs = remainingTicks ~/ 10000;
+      if (remainingMs > 60000) {
+        final end = DateTime.now().add(Duration(milliseconds: remainingMs));
+        final hh = end.hour.toString().padLeft(2, '0');
+        final mm = end.minute.toString().padLeft(2, '0');
+        endsAtLabel = tr(ref, 'ends_at_time').replaceAll('{time}', '$hh:$mm');
+      }
+    }
+
+    final actors = fullItem.people
+        .where((p) => p.type == 'Actor' && p.name.isNotEmpty)
+        .take(5)
+        .map((p) => p.name)
+        .toList();
 
     final caseWidget = GestureDetector(
-      onTap: onToggleFlip,
+      onTap: widget.onToggleFlip,
       child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: flippedToBack ? math.pi : 0.14),
+        tween: Tween(begin: 0, end: widget.flippedToBack ? math.pi : 0.0),
         duration: const Duration(milliseconds: 560),
         curve: Curves.easeOutBack,
-        builder: (context, angle, _) {
-          final showingBack = angle > math.pi / 2;
-          return Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, 0.0012)
-              ..rotateY(angle),
-            child: Container(
-              width: caseW,
-              height: caseH,
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                color: const Color(0xFF101218),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.22), width: 1.5),
-                boxShadow: const [
-                  BoxShadow(color: Colors.black, blurRadius: 54, spreadRadius: 6, offset: Offset(0, 22)),
-                ],
-              ),
-              child: showingBack
-                  ? Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.rotationY(math.pi),
-                      child: Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(6),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0xFF161923), Color(0xFF0D0F15)],
-                          ),
+        builder: (context, flipAngle, _) {
+          return AnimatedBuilder(
+            animation: _ambientCtrl,
+            builder: (context, _) {
+              final phase = _ambientCtrl.value * 2 * math.pi;
+              // Gentle alive 3D tilt + floating bob + gliding specular light
+              final tiltY = math.sin(phase) * 0.14 + 0.08;
+              final tiltX = math.cos(phase * 0.7) * 0.045;
+              final bobY = math.sin(phase) * 4.5;
+              final sheenShift = math.sin(phase) * 0.55;
+
+              final totalAngleY = flipAngle + (flipAngle > math.pi / 2 ? -tiltY : tiltY);
+              final showingBack = flipAngle > math.pi / 2;
+
+              return Transform.translate(
+                offset: Offset(0, bobY),
+                child: Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0014)
+                    ..rotateX(tiltX)
+                    ..rotateY(totalAngleY),
+                  child: Container(
+                    width: caseW,
+                    height: caseH,
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF101218),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.24), width: 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.92),
+                          blurRadius: 44,
+                          spreadRadius: 4,
+                          offset: Offset(-math.sin(phase) * 10, 20),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              item.name.toUpperCase(),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, letterSpacing: 0.6),
-                            ),
-                            const Divider(color: Colors.white12),
-                            Expanded(
-                              child: SingleChildScrollView(
-                                child: Text(
-                                  item.overview ?? '',
-                                  style: const TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.48),
-                                ),
-                              ),
-                            ),
-                            const Divider(color: Colors.white12),
-                            Text(
-                              [
-                                if (item.productionYear != null) '${item.productionYear}',
-                                if (item.runtimeLabel != null) item.runtimeLabel!,
-                                if (item.genres.isNotEmpty) item.genres.take(2).join(' · '),
-                              ].join('  ·  '),
-                              style: const TextStyle(fontSize: 10.5, color: Colors.white54),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Column(
-                            children: [
-                              Container(
-                                height: 22,
-                                padding: const EdgeInsets.symmetric(horizontal: 10),
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [Color(0xFF232734), Color(0xFF0D0F15)],
-                                  ),
-                                  border: Border(
-                                    bottom: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    const Text(
-                                      'FINORA · 4K ULTRA HD',
-                                      style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: 1.3),
-                                    ),
-                                    if (item.communityRating != null)
-                                      Text(
-                                        '★ ${item.communityRating!.toStringAsFixed(1)}',
-                                        style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: Color(0xFFFFC83D)),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              Expanded(child: NetImage(posterUrl, fallbackText: item.name, fit: BoxFit.cover)),
-                            ],
-                          ),
-                          // Glossy plastic sheen across front cover
-                          const IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Color(0x28FFFFFF),
-                                    Color(0x06FFFFFF),
-                                    Colors.transparent,
-                                    Color(0x32000000),
-                                  ],
-                                  stops: [0.0, 0.25, 0.5, 1.0],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
-            ),
+                    child: showingBack
+                        ? Transform(
+                            alignment: Alignment.center,
+                            transform: Matrix4.rotationY(math.pi),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(6),
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Color(0xFF161923), Color(0xFF0D0F15)],
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    fullItem.name.toUpperCase(),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 13.5,
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                                  const Divider(color: Colors.white12),
+                                  Expanded(
+                                    child: SingleChildScrollView(
+                                      child: Text(
+                                        fullItem.overview ?? '',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: Colors.white70,
+                                          height: 1.48,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const Divider(color: Colors.white12),
+                                  Text(
+                                    [
+                                      if (fullItem.productionYear != null) '${fullItem.productionYear}',
+                                      if (fullItem.runtimeLabel != null) fullItem.runtimeLabel!,
+                                      if (fullItem.genres.isNotEmpty) fullItem.genres.take(2).join(' · '),
+                                    ].join('  ·  '),
+                                    style: const TextStyle(fontSize: 10.5, color: Colors.white54),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Column(
+                                  children: [
+                                    Container(
+                                      height: 22,
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [Color(0xFF232734), Color(0xFF0D0F15)],
+                                        ),
+                                        border: Border(
+                                          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          const Text(
+                                            'FINORA · 4K ULTRA HD',
+                                            style: TextStyle(
+                                              fontSize: 8.5,
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: 1.3,
+                                            ),
+                                          ),
+                                          if (fullItem.communityRating != null)
+                                            Text(
+                                              '★ ${fullItem.communityRating!.toStringAsFixed(1)}',
+                                              style: const TextStyle(
+                                                fontSize: 8.5,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFFFFC83D),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: NetImage(
+                                        widget.posterUrl,
+                                        fallbackText: fullItem.name,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                // Animated gliding specular reflection across plastic sleeve
+                                IgnorePointer(
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment(-1.0 + sheenShift, -1.0),
+                                        end: Alignment(1.0 + sheenShift, 1.0),
+                                        colors: const [
+                                          Colors.transparent,
+                                          Color(0x28FFFFFF),
+                                          Color(0x0AFFFFFF),
+                                          Colors.transparent,
+                                          Color(0x2E000000),
+                                        ],
+                                        stops: const [0.0, 0.28, 0.42, 0.65, 1.0],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                  ),
+                ),
+              );
+            },
           );
         },
       ),
@@ -1467,29 +1558,93 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
       crossAxisAlignment: isWide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
         Text(
-          item.name,
+          fullItem.name,
           textAlign: isWide ? TextAlign.left : TextAlign.center,
-          style: TextStyle(fontSize: isWide ? 30 : 22, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: isWide ? 28 : 21, fontWeight: FontWeight.w900),
         ),
         const SizedBox(height: 6),
-        Text(
-          [
-            if (item.productionYear != null) '${item.productionYear}',
-            if (item.runtimeLabel != null) item.runtimeLabel!,
-            if (item.genres.isNotEmpty) item.genres.take(3).join(' · '),
-          ].join('  ·  '),
-          style: const TextStyle(color: Colors.white70, fontSize: 13),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: isWide ? WrapAlignment.start : WrapAlignment.center,
+          children: [
+            Text(
+              [
+                if (fullItem.productionYear != null) '${fullItem.productionYear}',
+                if (fullItem.officialRating != null && fullItem.officialRating!.isNotEmpty)
+                  fullItem.officialRating!,
+                if (fullItem.runtimeLabel != null) fullItem.runtimeLabel!,
+                if (fullItem.genres.isNotEmpty) fullItem.genres.take(3).join(' · '),
+              ].join('  ·  '),
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+            if (endsAtLabel != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.schedule_rounded, size: 13, color: Colors.white70),
+                    const SizedBox(width: 4),
+                    Text(
+                      endsAtLabel,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
-        if (item.overview != null && item.overview!.isNotEmpty) ...[
+        if (fullItem.overview != null && fullItem.overview!.isNotEmpty) ...[
           const SizedBox(height: 12),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: Text(
-              item.overview!,
+              fullItem.overview!,
               maxLines: 4,
               overflow: TextOverflow.ellipsis,
               textAlign: isWide ? TextAlign.left : TextAlign.center,
               style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.45),
+            ),
+          ),
+        ],
+        if (actors.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: '${tr(ref, 'cast_label')}: ',
+                    style: const TextStyle(
+                      color: Colors.white54,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  TextSpan(
+                    text: actors.join(', '),
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.88),
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ],
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: isWide ? TextAlign.left : TextAlign.center,
             ),
           ),
         ],
@@ -1501,22 +1656,24 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
           children: [
             FilledButton.icon(
               autofocus: true,
-              onPressed: onPlay,
+              onPressed: widget.onPlay,
               icon: const Icon(Icons.play_arrow_rounded),
-              label: Text((item.userData.playedPercentage ?? 0) > 0 ? tr(ref, 'resume') : tr(ref, 'play_now')),
+              label: Text(
+                (fullItem.userData.playedPercentage ?? 0) > 0 ? tr(ref, 'resume') : tr(ref, 'play_now'),
+              ),
             ),
             FilledButton.tonalIcon(
-              onPressed: onToggleFlip,
+              onPressed: widget.onToggleFlip,
               icon: const Icon(Icons.flip_rounded, size: 18),
               label: Text(tr(ref, 'flip_case')),
             ),
             OutlinedButton.icon(
-              onPressed: onOpenFullDetails,
+              onPressed: widget.onOpenFullDetails,
               icon: const Icon(Icons.info_outline_rounded, size: 18),
               label: Text(tr(ref, 'more_info')),
             ),
             TextButton(
-              onPressed: onClose,
+              onPressed: widget.onClose,
               child: Text(tr(ref, 'close')),
             ),
           ],
@@ -1530,7 +1687,7 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
         if (event is KeyDownEvent &&
             (event.logicalKey == LogicalKeyboardKey.escape ||
                 event.logicalKey == LogicalKeyboardKey.goBack)) {
-          onClose();
+          widget.onClose();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
@@ -1539,7 +1696,7 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
         type: MaterialType.transparency,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: onClose,
+          onTap: widget.onClose,
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),

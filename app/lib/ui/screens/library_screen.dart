@@ -541,9 +541,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   ),
                 )
               else if (useBookcase)
-                SliverFillRemaining(
-                  hasScrollBody: true,
-                  child: BookcaseLibraryView(items: items),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: isPhone
+                        ? (size.height - 230).clamp(360.0, 520.0)
+                        : (size.height - 190).clamp(380.0, 520.0),
+                    child: BookcaseLibraryView(items: items),
+                  ),
                 )
               else
                 SliverPadding(
