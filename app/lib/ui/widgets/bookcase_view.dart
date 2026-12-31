@@ -12,8 +12,10 @@ import '../navigation.dart';
 import '../screens/details_screen.dart' show quickPlay;
 import 'images.dart';
 
-/// Interactive 3D Collector's Bookcase View for Movies & Series.
-/// Supports Android TV D-pad navigation (Left/Right/Enter) and mobile swipe + tap.
+/// Studio-grade Interactive 3D Collector's Bookcase View for Movies & Series.
+/// Matches the 3D keepcase prototype: recessed gallery cabinet, warm overhead cove LED,
+/// brushed-metal shelf dividers, 3D sliding keepcases with angled front-cover reveal,
+/// depth-of-field neighbor dimming, and a flippable 3D inspection modal.
 class BookcaseLibraryView extends ConsumerStatefulWidget {
   const BookcaseLibraryView({
     super.key,
@@ -33,7 +35,9 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
   bool _flippedToBack = false;
   String _shelfFilter = 'grouped'; // 'grouped' | 'watching' | 'favorites' | 'all'
 
-  static const double _slotWidth = 58.0;
+  static const double _slotWidth = 52.0;
+  static const double _activeSlotWidthTv = 216.0;
+  static const double _activeSlotWidthPhone = 178.0;
   static const double _dividerWidth = 34.0;
 
   @override
@@ -93,29 +97,32 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
     return entries;
   }
 
-  void _scrollToEntry(int entryIdx, List<_ShelfEntry> entries) {
+  void _scrollToEntry(int entryIdx, List<_ShelfEntry> entries, {required bool isTv}) {
     if (!_scrollCtrl.hasClients) return;
-    double offset = 0;
+    double offset = 36.0; // left padding
     for (int i = 0; i < entryIdx && i < entries.length; i++) {
       offset += entries[i].isDivider ? _dividerWidth : _slotWidth;
     }
+    final activeW = isTv ? _activeSlotWidthTv : _activeSlotWidthPhone;
     final viewportW = _scrollCtrl.position.viewportDimension;
-    final target = (offset - viewportW / 2 + _slotWidth / 2)
+    final target = (offset - viewportW / 2 + activeW / 2)
         .clamp(0.0, _scrollCtrl.position.maxScrollExtent);
     _scrollCtrl.animateTo(
       target,
-      duration: const Duration(milliseconds: 340),
+      duration: const Duration(milliseconds: 360),
       curve: Curves.easeOutCubic,
     );
   }
 
-  void _jumpToLetter(String letter, List<_ShelfEntry> entries) {
+  void _jumpToLetter(String letter, List<_ShelfEntry> entries, {required bool isTv}) {
     final idx = entries.indexWhere(
       (e) => !e.isDivider && e.item!.name.toUpperCase().startsWith(letter),
     );
     if (idx != -1) {
       setState(() => _activeIndex = idx);
-      _scrollToEntry(idx, entries);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
+      });
     }
   }
 
@@ -123,238 +130,340 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
   Widget build(BuildContext context) {
     final entries = _buildEntries();
     final api = ref.watch(apiProvider);
-    final isTv = ref.watch(appEnvProvider).isTv;
+    final size = MediaQuery.sizeOf(context);
+    final isTv = ref.watch(appEnvProvider).isTv || size.width > 900;
     final letters = <String>{
       for (final e in entries)
         if (!e.isDivider && e.item!.name.isNotEmpty) e.item!.name[0].toUpperCase(),
     }.toList()
       ..sort();
 
-    if (_activeIndex >= entries.length && entries.isNotEmpty) {
-      _activeIndex = entries.indexWhere((e) => !e.isDivider).clamp(0, entries.length - 1);
+    if (entries.isNotEmpty) {
+      if (_activeIndex >= entries.length || entries[_activeIndex].isDivider) {
+        final firstItem = entries.indexWhere((e) => !e.isDivider);
+        if (firstItem != -1) _activeIndex = firstItem;
+      }
     }
 
     final activeItem = (entries.isNotEmpty && _activeIndex < entries.length)
         ? entries[_activeIndex].item
         : null;
 
+    final caseHeight = isTv ? 320.0 : 268.0;
+
     return Stack(
       children: [
-        // Main 3D Bookcase Stage (blurs when a case is opened for depth-of-field)
+        // Studio dark vignette backdrop (neutral, never shifts distracting colors)
+        const Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(0, -0.15),
+                radius: 0.95,
+                colors: [
+                  Color(0xFF171A24),
+                  Color(0xFF0B0C12),
+                  Color(0xFF050608),
+                ],
+                stops: [0.0, 0.58, 1.0],
+              ),
+            ),
+          ),
+        ),
+
+        // Main 3D Bookcase Stage (blurs & recedes when a case is opened for depth-of-field)
         AnimatedScale(
-          scale: _inspectedItem != null ? 0.95 : 1.0,
-          duration: const Duration(milliseconds: 380),
+          scale: _inspectedItem != null ? 0.94 : 1.0,
+          duration: const Duration(milliseconds: 420),
           curve: Curves.easeOutCubic,
-          child: ImageFiltered(
-            imageFilter: _inspectedItem != null
-                ? ImageFilter.blur(sigmaX: 12, sigmaY: 12)
-                : ImageFilter.blur(sigmaX: 0, sigmaY: 0),
-            child: Column(
-              children: [
-                // Shelf Mode Chips + A-Z Quick Jump
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _ModeChip(
-                          label: tr(ref, 'bookcase_dividers'),
-                          selected: _shelfFilter == 'grouped',
-                          onTap: () => setState(() {
-                            _shelfFilter = 'grouped';
-                            _activeIndex = 0;
-                          }),
-                        ),
-                        const SizedBox(width: 8),
-                        _ModeChip(
-                          label: tr(ref, 'bookcase_watching'),
-                          selected: _shelfFilter == 'watching',
-                          onTap: () => setState(() {
-                            _shelfFilter = 'watching';
-                            _activeIndex = 0;
-                          }),
-                        ),
-                        const SizedBox(width: 8),
-                        _ModeChip(
-                          label: '★ ${tr(ref, 'nav_favorites')}',
-                          selected: _shelfFilter == 'favorites',
-                          onTap: () => setState(() {
-                            _shelfFilter = 'favorites';
-                            _activeIndex = 0;
-                          }),
-                        ),
-                        const SizedBox(width: 8),
-                        _ModeChip(
-                          label: tr(ref, 'filter_all'),
-                          selected: _shelfFilter == 'all',
-                          onTap: () => setState(() {
-                            _shelfFilter = 'all';
-                            _activeIndex = 0;
-                          }),
-                        ),
-                      ],
+          child: AnimatedOpacity(
+            opacity: _inspectedItem != null ? 0.35 : 1.0,
+            duration: const Duration(milliseconds: 380),
+            child: ImageFiltered(
+              imageFilter: _inspectedItem != null
+                  ? ImageFilter.blur(sigmaX: 16, sigmaY: 16)
+                  : ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+              child: Column(
+                children: [
+                  // Shelf Mode Chips
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(isTv ? 36 : 16, 10, isTv ? 36 : 16, 6),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _ModeChip(
+                            label: tr(ref, 'bookcase_dividers'),
+                            selected: _shelfFilter == 'grouped',
+                            onTap: () => setState(() {
+                              _shelfFilter = 'grouped';
+                              _activeIndex = 0;
+                            }),
+                          ),
+                          const SizedBox(width: 8),
+                          _ModeChip(
+                            label: tr(ref, 'bookcase_watching'),
+                            selected: _shelfFilter == 'watching',
+                            onTap: () => setState(() {
+                              _shelfFilter = 'watching';
+                              _activeIndex = 0;
+                            }),
+                          ),
+                          const SizedBox(width: 8),
+                          _ModeChip(
+                            label: '★ ${tr(ref, 'nav_favorites')}',
+                            selected: _shelfFilter == 'favorites',
+                            onTap: () => setState(() {
+                              _shelfFilter = 'favorites';
+                              _activeIndex = 0;
+                            }),
+                          ),
+                          const SizedBox(width: 8),
+                          _ModeChip(
+                            label: tr(ref, 'filter_all'),
+                            selected: _shelfFilter == 'all',
+                            onTap: () => setState(() {
+                              _shelfFilter = 'all';
+                              _activeIndex = 0;
+                            }),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
 
-                // Shelf Cabinet
-                Expanded(
-                  child: entries.isEmpty
-                      ? Center(
-                          child: Text(
-                            tr(ref, 'no_items_found'),
-                            style: const TextStyle(color: Colors.white54, fontSize: 15),
-                          ),
-                        )
-                      : Center(
-                          child: Container(
-                            margin: EdgeInsets.symmetric(horizontal: isTv ? 32 : 10, vertical: 8),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
-                              gradient: const LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0xFF13151D), Color(0xFF0B0C11), Color(0xFF07080B)],
-                              ),
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                              boxShadow: const [
-                                BoxShadow(color: Colors.black87, blurRadius: 36, offset: Offset(0, 18)),
-                              ],
+                  // Recessed Gallery Cabinet + Shelf
+                  Expanded(
+                    child: entries.isEmpty
+                        ? Center(
+                            child: Text(
+                              tr(ref, 'no_items_found'),
+                              style: const TextStyle(color: Colors.white54, fontSize: 15),
                             ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                // Recessed overhead cove LED bar
-                                Container(
-                                  height: 3,
-                                  margin: const EdgeInsets.symmetric(horizontal: 28),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(4),
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        Colors.transparent,
-                                        Colors.amber.shade100.withValues(alpha: 0.7),
-                                        Colors.transparent,
+                          )
+                        : Center(
+                            child: Container(
+                              margin: EdgeInsets.symmetric(horizontal: isTv ? 36 : 10, vertical: 4),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(8),
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [Color(0xFF121318), Color(0xFF0B0C10), Color(0xFF07080B)],
+                                  stops: [0.0, 0.6, 1.0],
+                                ),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0xF5000000),
+                                    blurRadius: 64,
+                                    spreadRadius: 4,
+                                    offset: Offset(0, 28),
+                                  ),
+                                ],
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  // Warm Recessed Overhead Cove LED Strip
+                                  Container(
+                                    height: 2.5,
+                                    margin: const EdgeInsets.symmetric(horizontal: 28),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(4),
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Colors.transparent,
+                                          Color(0xC7FFF4E4),
+                                          Colors.transparent,
+                                        ],
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x22FFECD2),
+                                          blurRadius: 36,
+                                          spreadRadius: 10,
+                                          offset: Offset(0, 10),
+                                        ),
                                       ],
                                     ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.amber.shade100.withValues(alpha: 0.16),
-                                        blurRadius: 22,
-                                        spreadRadius: 4,
-                                      ),
-                                    ],
                                   ),
-                                ),
-                                const SizedBox(height: 18),
-                                SizedBox(
-                                  height: isTv ? 330 : 290,
-                                  child: ListView.builder(
-                                    controller: _scrollCtrl,
-                                    scrollDirection: Axis.horizontal,
-                                    padding: const EdgeInsets.symmetric(horizontal: 28),
-                                    itemCount: entries.length,
-                                    itemBuilder: (ctx, idx) {
-                                      final entry = entries[idx];
-                                      if (entry.isDivider) {
-                                        return _ShelfDividerPlate(
-                                          label: entry.dividerLabel!,
-                                          accent: entry.dividerColor!,
-                                          width: _dividerWidth,
+
+                                  // Shelf Track (extra top room so lifted active case + ribbon never clip)
+                                  SizedBox(
+                                    height: caseHeight + 42,
+                                    child: ListView.builder(
+                                      controller: _scrollCtrl,
+                                      scrollDirection: Axis.horizontal,
+                                      clipBehavior: Clip.none,
+                                      padding: const EdgeInsets.fromLTRB(36, 28, 36, 0),
+                                      itemCount: entries.length,
+                                      itemBuilder: (ctx, idx) {
+                                        final entry = entries[idx];
+                                        if (entry.isDivider) {
+                                          return _ShelfDividerPlate(
+                                            label: entry.dividerLabel!,
+                                            accent: entry.dividerColor!,
+                                            width: _dividerWidth,
+                                            height: caseHeight + 12,
+                                          );
+                                        }
+                                        final item = entry.item!;
+                                        final isActive = idx == _activeIndex;
+                                        final distance = (idx - _activeIndex).abs();
+                                        return _Keepcase3DSlot(
+                                          item: item,
+                                          baseWidth: _slotWidth,
+                                          activeWidth: isTv ? _activeSlotWidthTv : _activeSlotWidthPhone,
+                                          caseHeight: caseHeight,
+                                          isActive: isActive,
+                                          distanceFromActive: distance,
+                                          posterUrl: api.posterUrl(item),
+                                          onFocusOrHover: () {
+                                            if (_activeIndex != idx) {
+                                              setState(() => _activeIndex = idx);
+                                              if (!isTv) HapticFeedback.selectionClick();
+                                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                                if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
+                                              });
+                                            }
+                                          },
+                                          onTap: () {
+                                            if (_activeIndex != idx) {
+                                              setState(() => _activeIndex = idx);
+                                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                                if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
+                                              });
+                                            } else {
+                                              setState(() {
+                                                _flippedToBack = false;
+                                                _inspectedItem = item;
+                                              });
+                                            }
+                                          },
                                         );
-                                      }
-                                      final item = entry.item!;
-                                      final isActive = idx == _activeIndex;
-                                      return _KeepcaseSpineSlot(
-                                        item: item,
-                                        width: _slotWidth,
-                                        isActive: isActive,
-                                        posterUrl: api.posterUrl(item),
-                                        onFocusOrHover: () {
-                                          if (_activeIndex != idx) {
-                                            setState(() => _activeIndex = idx);
-                                            if (!isTv) HapticFeedback.selectionClick();
-                                          }
-                                        },
-                                        onTap: () {
-                                          if (_activeIndex != idx) {
-                                            setState(() => _activeIndex = idx);
-                                            _scrollToEntry(idx, entries);
-                                          } else {
-                                            setState(() {
-                                              _flippedToBack = false;
-                                              _inspectedItem = item;
-                                            });
-                                          }
-                                        },
-                                      );
-                                    },
+                                      },
+                                    ),
+                                  ),
+
+                                  // Beveled Metallic-Graphite Shelf Ledge
+                                  Container(
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(7)),
+                                      gradient: const LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Color(0xFF2B2E3B),
+                                          Color(0xFF171921),
+                                          Color(0xFF0D0E13),
+                                          Color(0xFF07080B),
+                                        ],
+                                        stops: [0.0, 0.25, 0.82, 1.0],
+                                      ),
+                                      border: Border(
+                                        top: BorderSide(color: Colors.white.withValues(alpha: 0.22), width: 1),
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0xEE000000),
+                                          blurRadius: 34,
+                                          offset: Offset(0, 18),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                  ),
+
+                  // Active Item Metadata Footer + A-Z Quick Jump Rail
+                  if (activeItem != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                      child: Column(
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  activeItem.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16,
+                                    letterSpacing: 0.2,
                                   ),
                                 ),
-                                // Beveled shelf ledge
-                                Container(
-                                  height: 18,
-                                  decoration: BoxDecoration(
-                                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
-                                    gradient: const LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [Color(0xFF282A36), Color(0xFF161821), Color(0xFF0A0B0F)],
-                                    ),
-                                    border: Border(
-                                      top: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
-                                    ),
+                              ),
+                              if (activeItem.productionYear != null) ...[
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${activeItem.productionYear}',
+                                  style: const TextStyle(
+                                    color: Colors.white54,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
                                   ),
                                 ),
                               ],
-                            ),
-                          ),
-                        ),
-                ),
-
-                // Active Item Footer + A-Z Jump Rail
-                if (activeItem != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-                    child: Column(
-                      children: [
-                        Text(
-                          '${activeItem.name}${activeItem.productionYear != null ? ' (${activeItem.productionYear})' : ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                        ),
-                        const SizedBox(height: 6),
-                        if (letters.length > 3)
-                          SizedBox(
-                            height: 28,
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              shrinkWrap: true,
-                              itemCount: letters.length,
-                              separatorBuilder: (_, _) => const SizedBox(width: 4),
-                              itemBuilder: (_, i) => InkWell(
-                                borderRadius: BorderRadius.circular(6),
-                                onTap: () => _jumpToLetter(letters[i], entries),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.08),
-                                    borderRadius: BorderRadius.circular(6),
+                              if (activeItem.communityRating != null) ...[
+                                const SizedBox(width: 10),
+                                Icon(Icons.star_rounded, size: 15, color: Colors.amber.shade400),
+                                const SizedBox(width: 2),
+                                Text(
+                                  activeItem.communityRating!.toStringAsFixed(1),
+                                  style: TextStyle(
+                                    color: Colors.amber.shade300,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
                                   ),
-                                  child: Text(
-                                    letters[i],
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white70),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (letters.length > 3) ...[
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: 26,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                shrinkWrap: true,
+                                itemCount: letters.length,
+                                separatorBuilder: (_, _) => const SizedBox(width: 4),
+                                itemBuilder: (_, i) => InkWell(
+                                  borderRadius: BorderRadius.circular(6),
+                                  onTap: () => _jumpToLetter(letters[i], entries, isTv: isTv),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.07),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                                    ),
+                                    child: Text(
+                                      letters[i],
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white70,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                          ],
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -415,29 +524,41 @@ class _ModeChip extends StatelessWidget {
   }
 }
 
+/// Brushed-metal record-store shelf divider standing slightly taller than the cases.
 class _ShelfDividerPlate extends StatelessWidget {
-  const _ShelfDividerPlate({required this.label, required this.accent, required this.width});
+  const _ShelfDividerPlate({
+    required this.label,
+    required this.accent,
+    required this.width,
+    required this.height,
+  });
+
   final String label;
   final Color accent;
   final double width;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: width,
-      child: Center(
+      child: Align(
+        alignment: Alignment.bottomCenter,
         child: Container(
-          width: 18,
-          margin: const EdgeInsets.only(bottom: 4, top: 2),
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          width: 16,
+          height: height,
+          padding: const EdgeInsets.only(top: 10, bottom: 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
             gradient: const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFF2B2F3D), Color(0xFF171A22), Color(0xFF0D0F14)],
+              colors: [Color(0xFF2D3140), Color(0xFF171A22), Color(0xFF0C0E13)],
             ),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.16), width: 1),
+            boxShadow: const [
+              BoxShadow(color: Color(0xD8000000), blurRadius: 14, offset: Offset(4, 6)),
+            ],
           ),
           child: Column(
             children: [
@@ -447,7 +568,7 @@ class _ShelfDividerPlate extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: accent,
                   shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.7), blurRadius: 6)],
+                  boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.75), blurRadius: 8)],
                 ),
               ),
               const SizedBox(height: 10),
@@ -461,7 +582,7 @@ class _ShelfDividerPlate extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 8.5,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 1.5,
+                      letterSpacing: 1.8,
                       color: Colors.white70,
                     ),
                   ),
@@ -475,37 +596,49 @@ class _ShelfDividerPlate extends StatelessWidget {
   }
 }
 
-class _KeepcaseSpineSlot extends StatefulWidget {
-  const _KeepcaseSpineSlot({
+/// Realistic 3D Keepcase Slot:
+/// - Resting: Molded 4K plastic spine with recessed paper insert grooves, vertical title,
+///   mini bottom artwork, plastic sheen reflection, and shelf contact shadow.
+/// - Active: Smoothly slides out, lifts slightly, and reveals the 3D perspective-angled
+///   front cover art right beside the spine — just like pulling a Blu-ray/4K case off a shelf.
+class _Keepcase3DSlot extends StatefulWidget {
+  const _Keepcase3DSlot({
     required this.item,
-    required this.width,
+    required this.baseWidth,
+    required this.activeWidth,
+    required this.caseHeight,
     required this.isActive,
+    required this.distanceFromActive,
     required this.posterUrl,
     required this.onFocusOrHover,
     required this.onTap,
   });
 
   final BaseItem item;
-  final double width;
+  final double baseWidth;
+  final double activeWidth;
+  final double caseHeight;
   final bool isActive;
+  final int distanceFromActive;
   final String? posterUrl;
   final VoidCallback onFocusOrHover;
   final VoidCallback onTap;
 
   @override
-  State<_KeepcaseSpineSlot> createState() => _KeepcaseSpineSlotState();
+  State<_Keepcase3DSlot> createState() => _Keepcase3DSlotState();
 }
 
-class _KeepcaseSpineSlotState extends State<_KeepcaseSpineSlot> {
+class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
   static Color _spineColorFor(String id) {
     final hash = id.codeUnits.fold<int>(0, (p, c) => (p * 31 + c) & 0xFFFFFF);
     const palette = [
-      Color(0xFF1A2F3D),
-      Color(0xFF3E1818),
-      Color(0xFF1C2642),
-      Color(0xFF2D1640),
-      Color(0xFF183629),
-      Color(0xFF3D2512),
+      Color(0xFF1A2836),
+      Color(0xFF331719),
+      Color(0xFF1A2238),
+      Color(0xFF281836),
+      Color(0xFF172E25),
+      Color(0xFF332214),
+      Color(0xFF22252E),
     ];
     return palette[hash % palette.length];
   }
@@ -515,154 +648,130 @@ class _KeepcaseSpineSlotState extends State<_KeepcaseSpineSlot> {
     final ud = widget.item.userData;
     final inWatching = (ud.playedPercentage ?? 0) > 0 && !ud.played;
     final spineBase = _spineColorFor(widget.item.id);
-    final matrix = Matrix4.identity()
-      ..setEntry(3, 2, 0.0014)
-      ..translateByDouble(0.0, widget.isActive ? -10.0 : 0.0, widget.isActive ? 40.0 : 0.0, 1.0)
-      ..rotateY(widget.isActive ? -0.32 : 0.0);
+    const spineWidth = 44.0;
+    final targetSlotWidth = widget.isActive ? widget.activeWidth : widget.baseWidth;
+    final coverWidth = (widget.activeWidth - spineWidth - 10).clamp(110.0, 170.0);
 
-    return SizedBox(
-      width: widget.width,
-      child: Focus(
-        onFocusChange: (f) {
-          if (f) widget.onFocusOrHover();
-        },
-        onKeyEvent: (_, event) {
-          if (event is KeyDownEvent &&
-              (event.logicalKey == LogicalKeyboardKey.select ||
-                  event.logicalKey == LogicalKeyboardKey.enter)) {
-            widget.onTap();
-            return KeyEventResult.handled;
-          }
-          return KeyEventResult.ignored;
-        },
-        child: MouseRegion(
-          onEnter: (_) => widget.onFocusOrHover(),
-          child: GestureDetector(
-            onTap: widget.onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 280),
-              curve: Curves.easeOutCubic,
-              transform: matrix,
-              transformAlignment: Alignment.bottomCenter,
-              margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFF101218),
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: widget.isActive
-                      ? Theme.of(context).colorScheme.primary
-                      : Colors.white.withValues(alpha: 0.14),
-                  width: widget.isActive ? 2 : 1,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: widget.isActive
-                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)
-                        : Colors.black87,
-                    blurRadius: widget.isActive ? 18 : 8,
-                    offset: const Offset(2, 6),
-                  ),
-                ],
-              ),
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Column(
-                    children: [
-                      // 4K UHD molded top cap
-                      Container(
-                        height: 18,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF1B1F29),
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(3)),
-                        ),
-                        child: const Text(
-                          '4K',
-                          style: TextStyle(fontSize: 7.5, fontWeight: FontWeight.w900, color: Colors.white70),
-                        ),
-                      ),
-                      Expanded(
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [spineBase, const Color(0xFF0A0B10)],
+    // Depth-of-field dimming for non-active neighbors
+    final double dofOpacity = widget.isActive
+        ? 1.0
+        : (widget.distanceFromActive <= 2 ? 0.84 : 0.58);
+
+    return Focus(
+      onFocusChange: (f) {
+        if (f) widget.onFocusOrHover();
+      },
+      onKeyEvent: (_, event) {
+        if (event is KeyDownEvent &&
+            (event.logicalKey == LogicalKeyboardKey.select ||
+                event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
+          widget.onTap();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: MouseRegion(
+        onEnter: (_) => widget.onFocusOrHover(),
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 380),
+            curve: Curves.easeOutCubic,
+            width: targetSlotWidth,
+            alignment: Alignment.bottomCenter,
+            child: AnimatedOpacity(
+              opacity: dofOpacity,
+              duration: const Duration(milliseconds: 320),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(end: widget.isActive ? 1.0 : 0.0),
+                duration: const Duration(milliseconds: 420),
+                curve: Curves.easeOutCubic,
+                builder: (context, t, _) {
+                  // Smooth lift + 3D pull-out perspective
+                  final liftY = -12.0 * t;
+                  final spineAngleY = 0.24 * t;
+                  final coverAngleY = -0.34 * t;
+                  final visibleCoverW = coverWidth * t;
+
+                  return Transform.translate(
+                    offset: Offset(0, liftY),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        // Contact shadow on the shelf ledge
+                        Positioned(
+                          bottom: -4 - (8 * t),
+                          left: 2,
+                          right: 2,
+                          child: Container(
+                            height: 10 + (6 * t),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(100),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.92 - 0.25 * t),
+                                  blurRadius: 8 + 14 * t,
+                                  spreadRadius: 1 + 2 * t,
+                                ),
+                              ],
                             ),
                           ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                children: [
-                                  if (ud.isFavorite)
-                                    const Text('★', style: TextStyle(fontSize: 9, color: Colors.amber)),
-                                  if (ud.played)
-                                    const Text('✓', style: TextStyle(fontSize: 9, color: Colors.greenAccent, fontWeight: FontWeight.bold)),
-                                  if (widget.item.productionYear != null)
-                                    Text(
-                                      '${widget.item.productionYear}',
-                                      style: const TextStyle(fontSize: 7.5, color: Colors.white60, fontWeight: FontWeight.w700),
-                                    ),
-                                ],
+                        ),
+
+                        // 3D Keepcase Assembly: Spine + Peeking Angled Front Cover
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            // 1. Molded Keepcase Spine
+                            Transform(
+                              alignment: Alignment.centerRight,
+                              transform: Matrix4.identity()
+                                ..setEntry(3, 2, 0.0018)
+                                ..rotateY(spineAngleY),
+                              child: _buildSpine(
+                                context: context,
+                                width: spineWidth,
+                                height: widget.caseHeight,
+                                spineBase: spineBase,
+                                inWatching: inWatching,
+                                isActive: widget.isActive,
                               ),
-                              Expanded(
-                                child: Center(
-                                  child: RotatedBox(
-                                    quarterTurns: 3,
-                                    child: Text(
-                                      widget.item.name.toUpperCase(),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 1.0,
-                                        color: Colors.white,
+                            ),
+
+                            // 2. 3D Angled Front Cover (smoothly unfolds when sliding out)
+                            if (visibleCoverW > 1.5)
+                              ClipRect(
+                                child: SizedBox(
+                                  width: visibleCoverW,
+                                  height: widget.caseHeight,
+                                  child: OverflowBox(
+                                    alignment: Alignment.centerLeft,
+                                    minWidth: coverWidth,
+                                    maxWidth: coverWidth,
+                                    child: Transform(
+                                      alignment: Alignment.centerLeft,
+                                      transform: Matrix4.identity()
+                                        ..setEntry(3, 2, 0.0018)
+                                        ..rotateY(coverAngleY),
+                                      child: _buildFrontCover(
+                                        width: coverWidth,
+                                        height: widget.caseHeight,
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                              if (inWatching)
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(2),
-                                  child: LinearProgressIndicator(
-                                    value: (ud.playedPercentage! / 100).clamp(0.0, 1.0),
-                                    minHeight: 3,
-                                    backgroundColor: Colors.white24,
-                                    color: Theme.of(context).colorScheme.primary,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (inWatching)
-                    Positioned(
-                      top: -4,
-                      right: 5,
-                      child: Container(
-                        width: 7,
-                        height: 20,
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
-                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(3)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.6),
-                              blurRadius: 6,
-                            ),
                           ],
                         ),
-                      ),
+                      ],
                     ),
-                ],
+                  );
+                },
               ),
             ),
           ),
@@ -670,6 +779,380 @@ class _KeepcaseSpineSlotState extends State<_KeepcaseSpineSlot> {
       ),
     );
   }
+
+  Widget _buildSpine({
+    required BuildContext context,
+    required double width,
+    required double height,
+    required Color spineBase,
+    required bool inWatching,
+    required bool isActive,
+  }) {
+    final ud = widget.item.userData;
+    return Container(
+      width: width,
+      height: height,
+      padding: const EdgeInsets.fromLTRB(3, 4, 3, 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF101218),
+        borderRadius: BorderRadius.horizontal(
+          left: const Radius.circular(4),
+          right: Radius.circular(isActive ? 1 : 4),
+        ),
+        border: Border.all(
+          color: isActive
+              ? Colors.white.withValues(alpha: 0.32)
+              : Colors.white.withValues(alpha: 0.11),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.85),
+            blurRadius: isActive ? 22 : 10,
+            offset: const Offset(3, 6),
+          ),
+        ],
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Column(
+            children: [
+              // Molded 4K UHD plastic top cap
+              Container(
+                height: 18,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF222633), Color(0xFF0E1016)],
+                  ),
+                  border: Border(
+                    bottom: BorderSide(color: Colors.white.withValues(alpha: 0.14), width: 0.8),
+                  ),
+                ),
+                child: const Text(
+                  '4K',
+                  style: TextStyle(
+                    fontSize: 7.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.8,
+                    color: Colors.white70,
+                  ),
+                ),
+              ),
+
+              // Recessed paper sleeve insert
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(1.5)),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // Subtle poster tint backdrop for authentic varied spine tones
+                      if (widget.posterUrl != null && widget.posterUrl!.isNotEmpty)
+                        Opacity(
+                          opacity: 0.24,
+                          child: NetImage(widget.posterUrl, fit: BoxFit.cover),
+                        ),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              spineBase.withValues(alpha: 0.84),
+                              const Color(0xFF0A0C12).withValues(alpha: 0.94),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Molded left & right paper-sleeve crease grooves
+                      Positioned(
+                        left: 1.5,
+                        top: 0,
+                        bottom: 0,
+                        child: Container(width: 1.5, color: Colors.black.withValues(alpha: 0.45)),
+                      ),
+                      Positioned(
+                        right: 1.5,
+                        top: 0,
+                        bottom: 0,
+                        child: Container(width: 1.5, color: Colors.black.withValues(alpha: 0.45)),
+                      ),
+
+                      // Spine Content: Badges, Vertical Title, Mini Cover Thumb, Progress
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 3),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              children: [
+                                if (ud.isFavorite)
+                                  const Text('★', style: TextStyle(fontSize: 9, color: Color(0xFFFFC83D))),
+                                if (ud.played)
+                                  const Text('✓', style: TextStyle(fontSize: 9, color: Colors.greenAccent, fontWeight: FontWeight.bold)),
+                                if (widget.item.productionYear != null)
+                                  Text(
+                                    '${widget.item.productionYear}',
+                                    style: const TextStyle(
+                                      fontSize: 7.5,
+                                      color: Colors.white60,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            Expanded(
+                              child: Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 6),
+                                  child: RotatedBox(
+                                    quarterTurns: 3,
+                                    child: Text(
+                                      widget.item.name.toUpperCase(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 1.1,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            // Authentic Blu-ray/4K mini spine poster thumbnail
+                            if (widget.posterUrl != null && widget.posterUrl!.isNotEmpty)
+                              Container(
+                                width: 26,
+                                height: 34,
+                                margin: EdgeInsets.only(bottom: inWatching ? 5 : 2),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(1.5),
+                                  border: Border.all(color: Colors.white.withValues(alpha: 0.16), width: 0.6),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(1),
+                                  child: NetImage(widget.posterUrl, fit: BoxFit.cover),
+                                ),
+                              ),
+                            if (inWatching)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(2),
+                                child: LinearProgressIndicator(
+                                  value: (ud.playedPercentage! / 100).clamp(0.0, 1.0),
+                                  minHeight: 3,
+                                  backgroundColor: Colors.white24,
+                                  color: const Color(0xFFE50914),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+
+                      // Glossy diagonal plastic sleeve sheen
+                      const IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0x2EFFFFFF),
+                                Color(0x08FFFFFF),
+                                Colors.transparent,
+                                Color(0x38000000),
+                              ],
+                              stops: [0.0, 0.25, 0.5, 1.0],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // V-notched crimson silk bookmark ribbon for "In Watching"
+          if (inWatching)
+            Positioned(
+              top: -7,
+              right: 5,
+              child: ClipPath(
+                clipper: _RibbonClipper(),
+                child: Container(
+                  width: 9,
+                  height: 26,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFFFF2A38), Color(0xFFC90814)],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFrontCover({required double width, required double height}) {
+    return Container(
+      width: width,
+      height: height,
+      padding: const EdgeInsets.fromLTRB(2, 4, 5, 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF101218),
+        borderRadius: const BorderRadius.horizontal(right: Radius.circular(7)),
+        border: Border(
+          top: BorderSide(color: Colors.white.withValues(alpha: 0.22), width: 1),
+          right: BorderSide(color: Colors.white.withValues(alpha: 0.22), width: 1),
+          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.14), width: 1),
+        ),
+        boxShadow: const [
+          BoxShadow(color: Color(0xD9000000), blurRadius: 28, offset: Offset(8, 12)),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Column(
+            children: [
+              // Molded 4K ULTRA HD Front Top Cap
+              Container(
+                height: 18,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  borderRadius: const BorderRadius.only(topRight: Radius.circular(4)),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF232734), Color(0xFF0D0F15)],
+                  ),
+                  border: Border(
+                    bottom: BorderSide(color: Colors.white.withValues(alpha: 0.18), width: 0.8),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      '4K ULTRA HD',
+                      style: TextStyle(
+                        fontSize: 7.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
+                        color: Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    if (widget.item.communityRating != null)
+                      Text(
+                        '★ ${widget.item.communityRating!.toStringAsFixed(1)}',
+                        style: const TextStyle(
+                          fontSize: 7.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFFFC83D),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+
+              // Cover Art inside glossy plastic sleeve
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.only(bottomRight: Radius.circular(3)),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      NetImage(widget.posterUrl, fallbackText: widget.item.name, fit: BoxFit.cover),
+                      // Spine-hinge shadow on left edge
+                      const Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: 10,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Color(0x88000000), Colors.transparent],
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Glossy plastic wrap diagonal reflection
+                      const IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                Color(0x2EFFFFFF),
+                                Color(0x08FFFFFF),
+                                Colors.transparent,
+                                Color(0x38000000),
+                              ],
+                              stops: [0.0, 0.26, 0.48, 1.0],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // Molded plastic right-edge keepcase clasp
+          Positioned(
+            right: -1,
+            top: height * 0.42,
+            child: Container(
+              width: 5,
+              height: 40,
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.horizontal(left: Radius.circular(3)),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF090A0F), Color(0xFF1F232E)],
+                ),
+                border: Border(
+                  left: BorderSide(color: Colors.white.withValues(alpha: 0.16), width: 0.8),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RibbonClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    return Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height)
+      ..lineTo(size.width * 0.5, size.height * 0.76)
+      ..lineTo(0, size.height)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
 
 class _BroughtForwardCaseModal extends ConsumerWidget {
@@ -695,12 +1178,14 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final size = MediaQuery.sizeOf(context);
     final isWide = size.width > 740;
+    final caseW = isWide ? 248.0 : 192.0;
+    final caseH = isWide ? 372.0 : 288.0;
 
     final caseWidget = GestureDetector(
       onTap: onToggleFlip,
       child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: flippedToBack ? math.pi : 0.12),
-        duration: const Duration(milliseconds: 520),
+        tween: Tween(begin: 0, end: flippedToBack ? math.pi : 0.14),
+        duration: const Duration(milliseconds: 560),
         curve: Curves.easeOutBack,
         builder: (context, angle, _) {
           final showingBack = angle > math.pi / 2;
@@ -710,20 +1195,31 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
               ..setEntry(3, 2, 0.0012)
               ..rotateY(angle),
             child: Container(
-              width: isWide ? 240 : 185,
-              height: isWide ? 360 : 278,
+              width: caseW,
+              height: caseH,
+              padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
                 color: const Color(0xFF101218),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white24, width: 2),
-                boxShadow: const [BoxShadow(color: Colors.black, blurRadius: 42, spreadRadius: 4)],
+                border: Border.all(color: Colors.white.withValues(alpha: 0.22), width: 1.5),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black, blurRadius: 54, spreadRadius: 6, offset: Offset(0, 22)),
+                ],
               ),
               child: showingBack
                   ? Transform(
                       alignment: Alignment.center,
                       transform: Matrix4.rotationY(math.pi),
-                      child: Padding(
+                      child: Container(
                         padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(6),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Color(0xFF161923), Color(0xFF0D0F15)],
+                          ),
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -731,14 +1227,14 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
                               item.name.toUpperCase(),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, letterSpacing: 0.6),
                             ),
                             const Divider(color: Colors.white12),
                             Expanded(
                               child: SingleChildScrollView(
                                 child: Text(
                                   item.overview ?? '',
-                                  style: const TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.45),
+                                  style: const TextStyle(fontSize: 11.5, color: Colors.white70, height: 1.48),
                                 ),
                               ),
                             ),
@@ -756,23 +1252,61 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
                       ),
                     )
                   : ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Column(
+                      borderRadius: BorderRadius.circular(6),
+                      child: Stack(
+                        fit: StackFit.expand,
                         children: [
-                          Container(
-                            height: 20,
-                            color: const Color(0xFF171A24),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text('FINORA 4K', style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
-                                if (item.communityRating != null)
-                                  Text('★ ${item.communityRating!.toStringAsFixed(1)}', style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: Colors.amber)),
-                              ],
+                          Column(
+                            children: [
+                              Container(
+                                height: 22,
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [Color(0xFF232734), Color(0xFF0D0F15)],
+                                  ),
+                                  border: Border(
+                                    bottom: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'FINORA · 4K ULTRA HD',
+                                      style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: 1.3),
+                                    ),
+                                    if (item.communityRating != null)
+                                      Text(
+                                        '★ ${item.communityRating!.toStringAsFixed(1)}',
+                                        style: const TextStyle(fontSize: 8.5, fontWeight: FontWeight.bold, color: Color(0xFFFFC83D)),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(child: NetImage(posterUrl, fallbackText: item.name, fit: BoxFit.cover)),
+                            ],
+                          ),
+                          // Glossy plastic sheen across front cover
+                          const IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Color(0x28FFFFFF),
+                                    Color(0x06FFFFFF),
+                                    Colors.transparent,
+                                    Color(0x32000000),
+                                  ],
+                                  stops: [0.0, 0.25, 0.5, 1.0],
+                                ),
+                              ),
                             ),
                           ),
-                          Expanded(child: NetImage(posterUrl, fallbackText: item.name)),
                         ],
                       ),
                     ),
@@ -844,35 +1378,47 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
       ],
     );
 
-    return Material(
-      color: Colors.black.withValues(alpha: 0.72),
-      child: InkWell(
-        onTap: onClose,
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: GestureDetector(
-              onTap: () {},
-              child: isWide
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        caseWidget,
-                        const SizedBox(width: 40),
-                        details,
-                      ],
-                    )
-                  : SingleChildScrollView(
-                      child: Column(
+    return Focus(
+      autofocus: false,
+      onKeyEvent: (_, event) {
+        if (event is KeyDownEvent &&
+            (event.logicalKey == LogicalKeyboardKey.escape ||
+                event.logicalKey == LogicalKeyboardKey.goBack)) {
+          onClose();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.72),
+        child: InkWell(
+          onTap: onClose,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: GestureDetector(
+                onTap: () {},
+                child: isWide
+                    ? Row(
                         mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           caseWidget,
-                          const SizedBox(height: 20),
+                          const SizedBox(width: 44),
                           details,
                         ],
+                      )
+                    : SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            caseWidget,
+                            const SizedBox(height: 20),
+                            details,
+                          ],
+                        ),
                       ),
-                    ),
+              ),
             ),
           ),
         ),

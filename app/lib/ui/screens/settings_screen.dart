@@ -23,6 +23,18 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int _selectedTabIndex = 0;
+  late final List<FocusNode> _tabFocusNodes =
+      List.generate(5, (i) => FocusNode(debugLabel: 'SettingsTab_$i'));
+  final FocusNode _contentScopeNode = FocusNode(debugLabel: 'SettingsContent');
+
+  @override
+  void dispose() {
+    for (final n in _tabFocusNodes) {
+      n.dispose();
+    }
+    _contentScopeNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +89,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 children: [
                   for (int i = 0; i < tabs.length; i++) ...[
                     _TvTabButton(
+                      focusNode: _tabFocusNodes[i],
                       icon: tabs[i].icon,
                       label: tabs[i].label,
                       isSelected: _selectedTabIndex == i,
@@ -95,22 +108,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
           // -------------------------------- Active Tab Content
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 180),
-              child: Center(
-                key: ValueKey<int>(_selectedTabIndex),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 960),
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                    children: [
-                      if (_selectedTabIndex == 0) ..._buildAccountTab(context, ref, session),
-                      if (_selectedTabIndex == 1) ..._buildAppearanceTab(context, ref, cfg, local, localNotifier, isAdmin),
-                      if (_selectedTabIndex == 2) ..._buildPlaybackTab(context, ref, effective, local, localNotifier, allowsOverride),
-                      if (_selectedTabIndex == 3) ..._buildSubtitlesTab(context, ref, effective, local, localNotifier, allowsOverride),
-                      if (_selectedTabIndex == 4) ..._buildServerTab(context, ref, cfg, local, localNotifier, isAdmin),
-                      const SizedBox(height: 48),
-                    ],
+            child: Focus(
+              focusNode: _contentScopeNode,
+              canRequestFocus: false,
+              skipTraversal: true,
+              onKeyEvent: (node, event) {
+                if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowUp) {
+                  final cur = FocusManager.instance.primaryFocus;
+                  if (cur != null) {
+                    final moved = cur.focusInDirection(TraversalDirection.up);
+                    final stillInContent = FocusManager.instance.primaryFocus != null &&
+                        _contentScopeNode.descendants.contains(FocusManager.instance.primaryFocus);
+                    if (moved && stillInContent) {
+                      return KeyEventResult.handled;
+                    }
+                    final activeTabNode = _tabFocusNodes[_selectedTabIndex.clamp(0, _tabFocusNodes.length - 1)];
+                    if (activeTabNode.canRequestFocus) {
+                      activeTabNode.requestFocus();
+                      return KeyEventResult.handled;
+                    }
+                  }
+                }
+                return KeyEventResult.ignored;
+              },
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: Center(
+                  key: ValueKey<int>(_selectedTabIndex),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 960),
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                      children: [
+                        if (_selectedTabIndex == 0) ..._buildAccountTab(context, ref, session),
+                        if (_selectedTabIndex == 1) ..._buildAppearanceTab(context, ref, cfg, local, localNotifier, isAdmin),
+                        if (_selectedTabIndex == 2) ..._buildPlaybackTab(context, ref, effective, local, localNotifier, allowsOverride),
+                        if (_selectedTabIndex == 3) ..._buildSubtitlesTab(context, ref, effective, local, localNotifier, allowsOverride),
+                        if (_selectedTabIndex == 4) ..._buildServerTab(context, ref, cfg, local, localNotifier, isAdmin),
+                        const SizedBox(height: 48),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1437,12 +1474,14 @@ class _TabDef {
 
 class _TvTabButton extends StatefulWidget {
   const _TvTabButton({
+    this.focusNode,
     required this.icon,
     required this.label,
     required this.isSelected,
     required this.onTap,
   });
 
+  final FocusNode? focusNode;
   final IconData icon;
   final String label;
   final bool isSelected;
@@ -1461,6 +1500,7 @@ class _TvTabButtonState extends State<_TvTabButton> {
     final primary = theme.colorScheme.primary;
 
     return Focus(
+      focusNode: widget.focusNode,
       onFocusChange: (f) {
         setState(() => _focused = f);
         if (f && !widget.isSelected) {
