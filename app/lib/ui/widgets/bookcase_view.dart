@@ -35,9 +35,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
   bool _flippedToBack = false;
   String _shelfFilter = 'grouped'; // 'grouped' | 'watching' | 'favorites' | 'all'
 
-  static const double _slotWidth = 48.0;
-  static const double _activeSlotWidthTv = 224.0;
-  static const double _activeSlotWidthPhone = 186.0;
+  static const double _slotWidth = 52.0;
   static const double _dividerWidth = 30.0;
 
   @override
@@ -103,9 +101,8 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
     for (int i = 0; i < entryIdx && i < entries.length; i++) {
       offset += entries[i].isDivider ? _dividerWidth : _slotWidth;
     }
-    final activeW = isTv ? _activeSlotWidthTv : _activeSlotWidthPhone;
     final viewportW = _scrollCtrl.position.viewportDimension;
-    final target = (offset - viewportW / 2 + activeW / 2)
+    final target = (offset - viewportW / 2 + _slotWidth / 2)
         .clamp(0.0, _scrollCtrl.position.maxScrollExtent);
     _scrollCtrl.animateTo(
       target,
@@ -380,7 +377,6 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                                             return _Keepcase3DSlot(
                                               item: item,
                                               baseWidth: _slotWidth,
-                                              activeWidth: isTv ? _activeSlotWidthTv : _activeSlotWidthPhone,
                                               caseHeight: caseHeight,
                                               isActive: isActive,
                                               distanceFromActive: distance,
@@ -706,7 +702,6 @@ class _Keepcase3DSlot extends StatefulWidget {
   const _Keepcase3DSlot({
     required this.item,
     required this.baseWidth,
-    required this.activeWidth,
     required this.caseHeight,
     required this.isActive,
     required this.distanceFromActive,
@@ -717,7 +712,6 @@ class _Keepcase3DSlot extends StatefulWidget {
 
   final BaseItem item;
   final double baseWidth;
-  final double activeWidth;
   final double caseHeight;
   final bool isActive;
   final int distanceFromActive;
@@ -749,14 +743,12 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
     final ud = widget.item.userData;
     final inWatching = (ud.playedPercentage ?? 0) > 0 && !ud.played;
     final spineBase = _spineColorFor(widget.item.id);
-    const spineWidth = 42.0;
-    final coverWidth = (widget.caseHeight * 0.62).clamp(118.0, 178.0);
-    final targetSlotWidth = widget.isActive ? (spineWidth + coverWidth + 14) : widget.baseWidth;
+    const spineWidth = 44.0;
 
     // Depth-of-field dimming for non-active neighbors
     final double dofOpacity = widget.isActive
         ? 1.0
-        : (widget.distanceFromActive <= 2 ? 0.84 : 0.58);
+        : (widget.distanceFromActive <= 2 ? 0.80 : 0.54);
 
     return Focus(
       onFocusChange: (f) {
@@ -778,102 +770,67 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
           onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 380),
-            curve: Curves.easeOutCubic,
-            width: targetSlotWidth,
-            alignment: Alignment.bottomCenter,
-            child: AnimatedOpacity(
-              opacity: dofOpacity,
-              duration: const Duration(milliseconds: 320),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween<double>(end: widget.isActive ? 1.0 : 0.0),
-                duration: const Duration(milliseconds: 420),
-                curve: Curves.easeOutCubic,
-                builder: (context, t, _) {
-                  // True convex 3D box pull-out:
-                  // Seam is closest to viewer; spine recedes to the left, front cover recedes slightly to the right.
-                  final liftY = -10.0 * t;
-                  final spineAngleY = -0.52 * t;
-                  final coverAngleY = 0.20 * t;
-                  final visibleCoverW = coverWidth * t;
+          child: SizedBox(
+            width: widget.baseWidth,
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: AnimatedOpacity(
+                opacity: dofOpacity,
+                duration: const Duration(milliseconds: 280),
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween<double>(end: widget.isActive ? 1.0 : 0.0),
+                  duration: const Duration(milliseconds: 340),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, t, _) {
+                    // Real-life shelf pull-out: spine slides forward toward you & lifts cleanly
+                    final liftY = -16.0 * t;
+                    final pullScale = 1.0 + (0.085 * t);
 
-                  return Transform.translate(
-                    offset: Offset(0, liftY),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.bottomCenter,
-                      children: [
-                        // Contact shadow on the shelf ledge
-                        Positioned(
-                          bottom: -4 - (8 * t),
-                          left: 2,
-                          right: 2,
-                          child: Container(
-                            height: 10 + (6 * t),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(100),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.92 - 0.25 * t),
-                                  blurRadius: 8 + 14 * t,
-                                  spreadRadius: 1 + 2 * t,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        // 3D Keepcase Assembly: Spine + Peeking Angled Front Cover
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
+                    return Transform.translate(
+                      offset: Offset(0, liftY),
+                      child: Transform.scale(
+                        scale: pullScale,
+                        alignment: Alignment.bottomCenter,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          alignment: Alignment.bottomCenter,
                           children: [
-                            // 1. Molded Keepcase Spine
-                            Transform(
-                              alignment: Alignment.centerRight,
-                              transform: Matrix4.identity()
-                                ..setEntry(3, 2, 0.0018)
-                                ..rotateY(spineAngleY),
-                              child: _buildSpine(
-                                context: context,
-                                width: spineWidth,
-                                height: widget.caseHeight,
-                                spineBase: spineBase,
-                                inWatching: inWatching,
-                                isActive: widget.isActive,
+                            // Deep shelf contact shadow when pulled forward
+                            Positioned(
+                              bottom: -4 - (10 * t),
+                              left: -4 * t,
+                              right: -4 * t,
+                              child: Container(
+                                height: 10 + (8 * t),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(100),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.94 - 0.2 * t),
+                                      blurRadius: 8 + 16 * t,
+                                      spreadRadius: 1 + 3 * t,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
 
-                            // 2. 3D Angled Front Cover (smoothly unfolds when sliding out)
-                            if (visibleCoverW > 1.5)
-                              ClipRect(
-                                child: SizedBox(
-                                  width: visibleCoverW,
-                                  height: widget.caseHeight,
-                                  child: OverflowBox(
-                                    alignment: Alignment.centerLeft,
-                                    minWidth: coverWidth,
-                                    maxWidth: coverWidth,
-                                    child: Transform(
-                                      alignment: Alignment.centerLeft,
-                                      transform: Matrix4.identity()
-                                        ..setEntry(3, 2, 0.0018)
-                                        ..rotateY(coverAngleY),
-                                      child: _buildFrontCover(
-                                        width: coverWidth,
-                                        height: widget.caseHeight,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
+                            // Molded 4K Keepcase Spine
+                            _buildSpine(
+                              context: context,
+                              width: spineWidth,
+                              height: widget.caseHeight,
+                              spineBase: spineBase,
+                              inWatching: inWatching,
+                              isActive: widget.isActive,
+                              pullT: t,
+                            ),
                           ],
                         ),
-                      ],
-                    ),
-                  );
-                },
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -889,6 +846,7 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
     required Color spineBase,
     required bool inWatching,
     required bool isActive,
+    required double pullT,
   }) {
     final ud = widget.item.userData;
     return Container(
@@ -897,22 +855,28 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
       padding: const EdgeInsets.fromLTRB(3, 4, 3, 4),
       decoration: BoxDecoration(
         color: const Color(0xFF101218),
-        borderRadius: BorderRadius.horizontal(
-          left: const Radius.circular(4),
-          right: Radius.circular(isActive ? 1 : 4),
-        ),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(
-          color: isActive
-              ? Colors.white.withValues(alpha: 0.32)
-              : Colors.white.withValues(alpha: 0.11),
+          color: Color.lerp(
+            Colors.white.withValues(alpha: 0.11),
+            Colors.white.withValues(alpha: 0.55),
+            pullT,
+          )!,
           width: 1,
         ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.85),
-            blurRadius: isActive ? 22 : 10,
-            offset: const Offset(3, 6),
+            blurRadius: 10 + (18 * pullT),
+            spreadRadius: 2 * pullT,
+            offset: Offset(2 + 4 * pullT, 6 + 8 * pullT),
           ),
+          if (pullT > 0.05)
+            BoxShadow(
+              color: const Color(0xFFFFF4E4).withValues(alpha: 0.12 * pullT),
+              blurRadius: 14,
+              offset: const Offset(0, -4),
+            ),
         ],
       ),
       child: Stack(
@@ -1100,178 +1064,6 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
       ),
     );
   }
-
-  Widget _buildFrontCover({required double width, required double height}) {
-    return Container(
-      width: width,
-      height: height,
-      padding: const EdgeInsets.fromLTRB(2, 4, 5, 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFF101218),
-        borderRadius: const BorderRadius.horizontal(right: Radius.circular(7)),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.22),
-          width: 1,
-        ),
-        boxShadow: const [
-          BoxShadow(color: Color(0xD9000000), blurRadius: 24, offset: Offset(6, 10)),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Column(
-            children: [
-              // Molded 4K ULTRA HD Front Top Cap
-              Container(
-                height: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: const BoxDecoration(
-                  borderRadius: BorderRadius.only(topRight: Radius.circular(4)),
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFF232734), Color(0xFF0D0F15)],
-                  ),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      '4K ULTRA HD',
-                      style: TextStyle(
-                        fontSize: 7.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.1,
-                        color: Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    if (widget.item.communityRating != null)
-                      Text(
-                        '★ ${widget.item.communityRating!.toStringAsFixed(1)}',
-                        style: const TextStyle(
-                          fontSize: 7.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFFFFC83D),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-
-              // Cover Art inside glossy plastic sleeve
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.only(bottomRight: Radius.circular(3)),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // Rich fallback collector cover when poster is unavailable or still loading
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              _spineColorFor(widget.item.id),
-                              const Color(0xFF141724),
-                              const Color(0xFF0A0C12),
-                            ],
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                widget.item.name.toUpperCase(),
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.5,
-                                  color: Colors.white,
-                                  height: 1.15,
-                                ),
-                              ),
-                              if (widget.item.productionYear != null) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${widget.item.productionYear}',
-                                  style: const TextStyle(fontSize: 10.5, color: Colors.white60, fontWeight: FontWeight.w700),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (widget.posterUrl != null && widget.posterUrl!.isNotEmpty)
-                        Image.network(
-                          widget.posterUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                        ),
-                      // Spine-hinge shadow on left edge
-                      const Positioned(
-                        left: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: 10,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Color(0x88000000), Colors.transparent],
-                            ),
-                          ),
-                        ),
-                      ),
-                      // Glossy plastic wrap diagonal reflection
-                      const IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                Color(0x2EFFFFFF),
-                                Color(0x08FFFFFF),
-                                Colors.transparent,
-                                Color(0x38000000),
-                              ],
-                              stops: [0.0, 0.26, 0.48, 1.0],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          // Molded plastic right-edge keepcase clasp
-          Positioned(
-            right: -1,
-            top: height * 0.42,
-            child: Container(
-              width: 5,
-              height: 40,
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.horizontal(left: Radius.circular(3)),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF090A0F), Color(0xFF1F232E)],
-                ),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 0.6),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _RibbonClipper extends CustomClipper<Path> {
@@ -1314,12 +1106,17 @@ class _BroughtForwardCaseModal extends ConsumerStatefulWidget {
 }
 
 class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseModal>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  late final AnimationController _entranceCtrl;
   late final AnimationController _ambientCtrl;
 
   @override
   void initState() {
     super.initState();
+    _entranceCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 820),
+    )..forward();
     _ambientCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 5600),
@@ -1328,6 +1125,7 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
 
   @override
   void dispose() {
+    _entranceCtrl.dispose();
     _ambientCtrl.dispose();
     super.dispose();
   }
@@ -1368,26 +1166,37 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
         curve: Curves.easeOutBack,
         builder: (context, flipAngle, _) {
           return AnimatedBuilder(
-            animation: _ambientCtrl,
+            animation: Listenable.merge([_entranceCtrl, _ambientCtrl]),
             builder: (context, _) {
+              // Stage 1 (0.0 -> 0.58): Real-life pull-out from shelf & turn 90° from spine to front cover
+              final pullT = Curves.easeOutCubic.transform(
+                (_entranceCtrl.value / 0.58).clamp(0.0, 1.0),
+              );
+              final entranceRotateY = -(math.pi * 0.46) * (1.0 - pullT);
+              final entranceLiftY = 44.0 * (1.0 - pullT);
+              final entranceScale = 0.78 + (0.22 * pullT);
+
               final phase = _ambientCtrl.value * 2 * math.pi;
-              // Gentle alive 3D tilt + floating bob + gliding specular light
-              final tiltY = math.sin(phase) * 0.14 + 0.08;
-              final tiltX = math.cos(phase * 0.7) * 0.045;
-              final bobY = math.sin(phase) * 4.5;
+              // Gentle alive 3D tilt + floating bob + gliding specular light (fades in smoothly after turn)
+              final tiltY = (math.sin(phase) * 0.14 + 0.06) * pullT;
+              final tiltX = math.cos(phase * 0.7) * 0.04 * pullT;
+              final bobY = math.sin(phase) * 4.0 * pullT;
               final sheenShift = math.sin(phase) * 0.55;
 
-              final totalAngleY = flipAngle + (flipAngle > math.pi / 2 ? -tiltY : tiltY);
+              final totalAngleY =
+                  entranceRotateY + flipAngle + (flipAngle > math.pi / 2 ? -tiltY : tiltY);
               final showingBack = flipAngle > math.pi / 2;
 
               return Transform.translate(
-                offset: Offset(0, bobY),
-                child: Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.identity()
-                    ..setEntry(3, 2, 0.0014)
-                    ..rotateX(tiltX)
-                    ..rotateY(totalAngleY),
+                offset: Offset(0, entranceLiftY + bobY),
+                child: Transform.scale(
+                  scale: entranceScale,
+                  child: Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.identity()
+                      ..setEntry(3, 2, 0.0014)
+                      ..rotateX(tiltX)
+                      ..rotateY(totalAngleY),
                   child: Container(
                     width: caseW,
                     height: caseH,
@@ -1532,6 +1341,7 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
                               ],
                             ),
                           ),
+                    ),
                   ),
                 ),
               );
@@ -1675,86 +1485,114 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
                       ),
                     ],
                   ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (isWide)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              caseWidget,
-                              const SizedBox(width: 36),
-                              details,
+                  child: AnimatedBuilder(
+                    animation: _entranceCtrl,
+                    builder: (context, _) {
+                      // Stage 2 (0.35 -> 1.0): Smoothly reveal movie details & cast right as cover turns forward
+                      final infoT = Curves.easeOutCubic.transform(
+                        ((_entranceCtrl.value - 0.35) / 0.65).clamp(0.0, 1.0),
+                      );
+                      final animatedDetails = Opacity(
+                        opacity: infoT,
+                        child: Transform.translate(
+                          offset: Offset(18.0 * (1.0 - infoT), 0),
+                          child: details,
+                        ),
+                      );
+
+                      return SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (isWide)
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  caseWidget,
+                                  const SizedBox(width: 36),
+                                  animatedDetails,
+                                ],
+                              )
+                            else ...[
+                              Center(child: caseWidget),
+                              const SizedBox(height: 18),
+                              animatedDetails,
                             ],
-                          )
-                        else ...[
-                          Center(child: caseWidget),
-                          const SizedBox(height: 18),
-                          details,
-                        ],
-                        if (actors.isNotEmpty) ...[
-                          const SizedBox(height: 20),
-                          Divider(height: 1, color: Colors.white.withValues(alpha: 0.10)),
-                          const SizedBox(height: 14),
-                          Text(
-                            tr(ref, 'cast_label').toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
-                              color: Colors.white54,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final actor in actors)
-                                Container(
-                                  padding: const EdgeInsets.fromLTRB(6, 5, 11, 5),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.06),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
+                            if (actors.isNotEmpty)
+                              Opacity(
+                                opacity: infoT,
+                                child: Transform.translate(
+                                  offset: Offset(0, 12.0 * (1.0 - infoT)),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      CircleAvatar(
-                                        radius: 11,
-                                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.28),
-                                        child: Text(
-                                          actor.name[0].toUpperCase(),
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w800,
-                                            color: Colors.white,
-                                          ),
+                                      const SizedBox(height: 20),
+                                      Divider(height: 1, color: Colors.white.withValues(alpha: 0.10)),
+                                      const SizedBox(height: 14),
+                                      Text(
+                                        tr(ref, 'cast_label').toUpperCase(),
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: 1.2,
+                                          color: Colors.white54,
                                         ),
                                       ),
-                                      const SizedBox(width: 7),
-                                      Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
+                                      const SizedBox(height: 10),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
                                         children: [
-                                          Text(
-                                            actor.name,
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                          if (actor.role != null && actor.role!.isNotEmpty)
-                                            Text(
-                                              actor.role!,
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                                color: Colors.white54,
+                                          for (final actor in actors)
+                                            Container(
+                                              padding: const EdgeInsets.fromLTRB(6, 5, 11, 5),
+                                              decoration: BoxDecoration(
+                                                color: Colors.white.withValues(alpha: 0.06),
+                                                borderRadius: BorderRadius.circular(20),
+                                                border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  CircleAvatar(
+                                                    radius: 11,
+                                                    backgroundColor:
+                                                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.28),
+                                                    child: Text(
+                                                      actor.name[0].toUpperCase(),
+                                                      style: const TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight: FontWeight.w800,
+                                                        color: Colors.white,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 7),
+                                                  Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Text(
+                                                        actor.name,
+                                                        style: const TextStyle(
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w700,
+                                                          color: Colors.white,
+                                                        ),
+                                                      ),
+                                                      if (actor.role != null && actor.role!.isNotEmpty)
+                                                        Text(
+                                                          actor.role!,
+                                                          style: const TextStyle(
+                                                            fontSize: 10,
+                                                            color: Colors.white54,
+                                                          ),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                         ],
@@ -1762,11 +1600,11 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
                                     ],
                                   ),
                                 ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
