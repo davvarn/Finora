@@ -542,7 +542,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 )
               else if (useBookcase)
                 SliverFillRemaining(
-                  hasScrollBody: false,
+                  hasScrollBody: true,
                   child: BookcaseLibraryView(items: items),
                 )
               else
