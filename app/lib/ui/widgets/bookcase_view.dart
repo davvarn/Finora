@@ -34,6 +34,8 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
   BaseItem? _inspectedItem;
   bool _flippedToBack = false;
   String _shelfFilter = 'grouped'; // 'grouped' | 'watching' | 'favorites' | 'all'
+  String _selectedShelfLetter = 'ALL'; // 'ALL' | '#' | 'A'..'Z'
+  int _shelfTransitionDir = 1; // +1 = going down to next shelf, -1 = going up
 
   static const double _slotWidth = 52.0;
   static const double _dividerWidth = 30.0;
@@ -44,36 +46,69 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
     super.dispose();
   }
 
-  List<_ShelfEntry> _buildEntries() {
+  static String _letterBucketFor(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '#';
+    final ch = trimmed[0].toUpperCase();
+    if (RegExp(r'^[A-ZÅÄÖ]$').hasMatch(ch)) return ch;
+    return '#';
+  }
+
+  List<BaseItem> _filteredBaseItems() {
     final all = widget.items;
     if (all.isEmpty) return const [];
-
     if (_shelfFilter == 'watching') {
-      return [
-        for (final it in all.where((i) => (i.userData.playedPercentage ?? 0) > 0 && !i.userData.played))
-          _ShelfEntry.item(it),
-      ];
+      return all.where((i) => (i.userData.playedPercentage ?? 0) > 0 && !i.userData.played).toList();
     }
     if (_shelfFilter == 'favorites') {
+      return all.where((i) => i.userData.isFavorite).toList();
+    }
+    return all;
+  }
+
+  List<String> _buildDialLetters(List<BaseItem> baseItems) {
+    final set = <String>{
+      for (final it in baseItems) _letterBucketFor(it.name),
+    };
+    final list = set.toList()
+      ..sort((a, b) {
+        if (a == '#') return -1;
+        if (b == '#') return 1;
+        return a.compareTo(b);
+      });
+    return ['ALL', ...list];
+  }
+
+  List<_ShelfEntry> _buildEntries(List<BaseItem> baseItems) {
+    if (baseItems.isEmpty) return const [];
+
+    // If a specific shelf letter (e.g. 'B') is selected on the rotary dial,
+    // show that dedicated letter shelf cleanly.
+    if (_selectedShelfLetter != 'ALL') {
+      final matching = baseItems
+          .where((i) => _letterBucketFor(i.name) == _selectedShelfLetter)
+          .toList();
+      if (matching.isEmpty) return const [];
       return [
-        for (final it in all.where((i) => i.userData.isFavorite))
-          _ShelfEntry.item(it),
+        _ShelfEntry.divider('SHELF $_selectedShelfLetter', const Color(0xFF38BDF8)),
+        for (final it in matching) _ShelfEntry.item(it),
       ];
     }
-    if (_shelfFilter == 'all') {
-      return [for (final it in all) _ShelfEntry.item(it)];
+
+    if (_shelfFilter == 'watching' || _shelfFilter == 'favorites' || _shelfFilter == 'all') {
+      return [for (final it in baseItems) _ShelfEntry.item(it)];
     }
 
     // Grouped with physical dividers: In Watching -> Favorites -> Library
-    final watching = all
+    final watching = baseItems
         .where((i) => (i.userData.playedPercentage ?? 0) > 0 && !i.userData.played)
         .toList();
     final watchingIds = watching.map((e) => e.id).toSet();
-    final favorites = all
+    final favorites = baseItems
         .where((i) => i.userData.isFavorite && !watchingIds.contains(i.id))
         .toList();
     final favIds = favorites.map((e) => e.id).toSet();
-    final rest = all
+    final rest = baseItems
         .where((i) => !watchingIds.contains(i.id) && !favIds.contains(i.id))
         .toList();
 
@@ -95,6 +130,23 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
     return entries;
   }
 
+  void _selectShelfLetter(String letter, List<String> dialLetters) {
+    if (letter == _selectedShelfLetter) return;
+    final oldIdx = dialLetters.indexOf(_selectedShelfLetter);
+    final newIdx = dialLetters.indexOf(letter);
+    setState(() {
+      _shelfTransitionDir = (newIdx >= oldIdx) ? 1 : -1;
+      _selectedShelfLetter = letter;
+      _activeIndex = 0;
+    });
+    HapticFeedback.selectionClick();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scrollCtrl.hasClients) {
+        _scrollCtrl.jumpTo(0);
+      }
+    });
+  }
+
   void _scrollToEntry(int entryIdx, List<_ShelfEntry> entries, {required bool isTv}) {
     if (!_scrollCtrl.hasClients) return;
     double offset = 36.0; // left padding
@@ -111,29 +163,17 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
     );
   }
 
-  void _jumpToLetter(String letter, List<_ShelfEntry> entries, {required bool isTv}) {
-    final idx = entries.indexWhere(
-      (e) => !e.isDivider && e.item!.name.toUpperCase().startsWith(letter),
-    );
-    if (idx != -1) {
-      setState(() => _activeIndex = idx);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final entries = _buildEntries();
+    final baseItems = _filteredBaseItems();
+    final dialLetters = _buildDialLetters(baseItems);
+    if (!dialLetters.contains(_selectedShelfLetter)) {
+      _selectedShelfLetter = 'ALL';
+    }
+    final entries = _buildEntries(baseItems);
     final api = ref.watch(apiProvider);
     final size = MediaQuery.sizeOf(context);
     final isTv = ref.watch(appEnvProvider).isTv || size.width > 900;
-    final letters = <String>{
-      for (final e in entries)
-        if (!e.isDivider && e.item!.name.isNotEmpty) e.item!.name[0].toUpperCase(),
-    }.toList()
-      ..sort();
 
     if (entries.isNotEmpty) {
       if (_activeIndex >= entries.length || entries[_activeIndex].isDivider) {
@@ -145,6 +185,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
     final activeItem = (entries.isNotEmpty && _activeIndex < entries.length)
         ? entries[_activeIndex].item
         : null;
+    final shelfItemCount = entries.where((e) => !e.isDivider).length;
 
     void openInspectedModal(BaseItem item) {
       setState(() {
@@ -303,135 +344,187 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                         : LayoutBuilder(
                             builder: (context, constraints) {
                               final availH = constraints.maxHeight;
-                              final caseHeight = (availH - 72).clamp(160.0, isTv ? 290.0 : 255.0);
-                              return Center(
-                                child: Container(
-                                  margin: EdgeInsets.symmetric(horizontal: isTv ? 36 : 10, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(8),
-                                    gradient: const LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [Color(0xFF121318), Color(0xFF0B0C10), Color(0xFF07080B)],
-                                      stops: [0.0, 0.6, 1.0],
+                              final caseHeight = (availH - 72).clamp(150.0, isTv ? 280.0 : 245.0);
+                              final shelfKey = ValueKey<String>('shelf_${_shelfFilter}_$_selectedShelfLetter');
+
+                              return ClipRect(
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 380),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, anim) {
+                                    final isIncoming = child.key == shelfKey;
+                                    final beginOffset = isIncoming
+                                        ? Offset(0, 0.32 * _shelfTransitionDir)
+                                        : Offset(0, -0.32 * _shelfTransitionDir);
+                                    return FadeTransition(
+                                      opacity: anim,
+                                      child: SlideTransition(
+                                        position: Tween<Offset>(
+                                          begin: beginOffset,
+                                          end: Offset.zero,
+                                        ).animate(anim),
+                                        child: child,
+                                      ),
+                                    );
+                                  },
+                                  child: Center(
+                                    key: shelfKey,
+                                    child: Container(
+                                      margin: EdgeInsets.symmetric(horizontal: isTv ? 36 : 10, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(8),
+                                        gradient: const LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [Color(0xFF121318), Color(0xFF0B0C10), Color(0xFF07080B)],
+                                          stops: [0.0, 0.6, 1.0],
+                                        ),
+                                        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                                        boxShadow: const [
+                                          BoxShadow(
+                                            color: Color(0xF5000000),
+                                            blurRadius: 48,
+                                            spreadRadius: 2,
+                                            offset: Offset(0, 20),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          // Warm Recessed Overhead Cove LED Strip
+                                          Container(
+                                            height: 2.0,
+                                            margin: const EdgeInsets.symmetric(horizontal: 28),
+                                            decoration: BoxDecoration(
+                                              borderRadius: BorderRadius.circular(4),
+                                              gradient: const LinearGradient(
+                                                colors: [
+                                                  Colors.transparent,
+                                                  Color(0xC7FFF4E4),
+                                                  Colors.transparent,
+                                                ],
+                                              ),
+                                              boxShadow: const [
+                                                BoxShadow(
+                                                  color: Color(0x22FFECD2),
+                                                  blurRadius: 30,
+                                                  spreadRadius: 8,
+                                                  offset: Offset(0, 8),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+
+                                          // Shelf Track
+                                          SizedBox(
+                                            height: caseHeight + 36,
+                                            child: ListView.builder(
+                                              controller: _scrollCtrl,
+                                              scrollDirection: Axis.horizontal,
+                                              clipBehavior: Clip.none,
+                                              padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
+                                              itemCount: entries.length,
+                                              itemBuilder: (ctx, idx) {
+                                                final entry = entries[idx];
+                                                if (entry.isDivider) {
+                                                  return _ShelfDividerPlate(
+                                                    label: entry.dividerLabel!,
+                                                    accent: entry.dividerColor!,
+                                                    width: _dividerWidth,
+                                                    height: caseHeight + 8,
+                                                  );
+                                                }
+                                                final item = entry.item!;
+                                                final isActive = idx == _activeIndex;
+                                                final distance = (idx - _activeIndex).abs();
+                                                return _Keepcase3DSlot(
+                                                  item: item,
+                                                  baseWidth: _slotWidth,
+                                                  caseHeight: caseHeight,
+                                                  isActive: isActive,
+                                                  distanceFromActive: distance,
+                                                  posterUrl: api.posterUrl(item),
+                                                  onFocusOrHover: () {
+                                                    if (_activeIndex != idx) {
+                                                      setState(() => _activeIndex = idx);
+                                                      if (!isTv) HapticFeedback.selectionClick();
+                                                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                                                        if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
+                                                      });
+                                                    }
+                                                  },
+                                                  onTap: () {
+                                                    if (_activeIndex != idx) {
+                                                      setState(() => _activeIndex = idx);
+                                                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                                                        if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
+                                                      });
+                                                    } else {
+                                                      openInspectedModal(item);
+                                                    }
+                                                  },
+                                                );
+                                              },
+                                            ),
+                                          ),
+
+                                          // Beveled Metallic-Graphite Shelf Ledge with Engraved Shelf Plaque
+                                          Container(
+                                            height: 20,
+                                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                                            decoration: BoxDecoration(
+                                              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(7)),
+                                              gradient: const LinearGradient(
+                                                begin: Alignment.topCenter,
+                                                end: Alignment.bottomCenter,
+                                                colors: [
+                                                  Color(0xFF2B2E3B),
+                                                  Color(0xFF171921),
+                                                  Color(0xFF0D0E13),
+                                                  Color(0xFF07080B),
+                                                ],
+                                                stops: [0.0, 0.25, 0.82, 1.0],
+                                              ),
+                                              border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 0.8),
+                                              boxShadow: const [
+                                                BoxShadow(
+                                                  color: Color(0xEE000000),
+                                                  blurRadius: 28,
+                                                  offset: Offset(0, 14),
+                                                ),
+                                              ],
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  _selectedShelfLetter == 'ALL'
+                                                      ? 'ALL SHELVES'
+                                                      : 'SHELF  $_selectedShelfLetter',
+                                                  style: const TextStyle(
+                                                    fontSize: 9,
+                                                    fontWeight: FontWeight.w900,
+                                                    letterSpacing: 1.8,
+                                                    color: Colors.white54,
+                                                  ),
+                                                ),
+                                                Text(
+                                                  '$shelfItemCount',
+                                                  style: const TextStyle(
+                                                    fontSize: 9,
+                                                    fontWeight: FontWeight.w800,
+                                                    letterSpacing: 1.2,
+                                                    color: Colors.white38,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Color(0xF5000000),
-                                        blurRadius: 48,
-                                        spreadRadius: 2,
-                                        offset: Offset(0, 20),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      // Warm Recessed Overhead Cove LED Strip
-                                      Container(
-                                        height: 2.0,
-                                        margin: const EdgeInsets.symmetric(horizontal: 28),
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(4),
-                                          gradient: const LinearGradient(
-                                            colors: [
-                                              Colors.transparent,
-                                              Color(0xC7FFF4E4),
-                                              Colors.transparent,
-                                            ],
-                                          ),
-                                          boxShadow: const [
-                                            BoxShadow(
-                                              color: Color(0x22FFECD2),
-                                              blurRadius: 30,
-                                              spreadRadius: 8,
-                                              offset: Offset(0, 8),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-
-                                      // Shelf Track
-                                      SizedBox(
-                                        height: caseHeight + 36,
-                                        child: ListView.builder(
-                                          controller: _scrollCtrl,
-                                          scrollDirection: Axis.horizontal,
-                                          clipBehavior: Clip.none,
-                                          padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
-                                          itemCount: entries.length,
-                                          itemBuilder: (ctx, idx) {
-                                            final entry = entries[idx];
-                                            if (entry.isDivider) {
-                                              return _ShelfDividerPlate(
-                                                label: entry.dividerLabel!,
-                                                accent: entry.dividerColor!,
-                                                width: _dividerWidth,
-                                                height: caseHeight + 8,
-                                              );
-                                            }
-                                            final item = entry.item!;
-                                            final isActive = idx == _activeIndex;
-                                            final distance = (idx - _activeIndex).abs();
-                                            return _Keepcase3DSlot(
-                                              item: item,
-                                              baseWidth: _slotWidth,
-                                              caseHeight: caseHeight,
-                                              isActive: isActive,
-                                              distanceFromActive: distance,
-                                              posterUrl: api.posterUrl(item),
-                                              onFocusOrHover: () {
-                                                if (_activeIndex != idx) {
-                                                  setState(() => _activeIndex = idx);
-                                                  if (!isTv) HapticFeedback.selectionClick();
-                                                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                                                    if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
-                                                  });
-                                                }
-                                              },
-                                              onTap: () {
-                                                if (_activeIndex != idx) {
-                                                  setState(() => _activeIndex = idx);
-                                                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                                                    if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
-                                                  });
-                                                } else {
-                                                  openInspectedModal(item);
-                                                }
-                                              },
-                                            );
-                                          },
-                                        ),
-                                      ),
-
-                                      // Beveled Metallic-Graphite Shelf Ledge
-                                      Container(
-                                        height: 20,
-                                        decoration: BoxDecoration(
-                                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(7)),
-                                          gradient: const LinearGradient(
-                                            begin: Alignment.topCenter,
-                                            end: Alignment.bottomCenter,
-                                            colors: [
-                                              Color(0xFF2B2E3B),
-                                              Color(0xFF171921),
-                                              Color(0xFF0D0E13),
-                                              Color(0xFF07080B),
-                                            ],
-                                            stops: [0.0, 0.25, 0.82, 1.0],
-                                          ),
-                                          border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 0.8),
-                                          boxShadow: const [
-                                            BoxShadow(
-                                              color: Color(0xEE000000),
-                                              blurRadius: 28,
-                                              offset: Offset(0, 14),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
                                   ),
                                 ),
                               );
@@ -439,12 +532,12 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                           ),
                   ),
 
-                  // Active Item Metadata Footer + A-Z Quick Jump Rail
-                  if (activeItem != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-                      child: Column(
-                        children: [
+                  // Active Item Metadata Footer + Curved Rotary A-Z Dial Wheel
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                    child: Column(
+                      children: [
+                        if (activeItem != null)
                           Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -455,7 +548,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    fontSize: 16,
+                                    fontSize: 15.5,
                                     letterSpacing: 0.2,
                                   ),
                                 ),
@@ -467,7 +560,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                                   style: const TextStyle(
                                     color: Colors.white54,
                                     fontWeight: FontWeight.w600,
-                                    fontSize: 14,
+                                    fontSize: 13.5,
                                   ),
                                 ),
                               ],
@@ -486,41 +579,17 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                               ],
                             ],
                           ),
-                          if (letters.length > 3) ...[
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              height: 26,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                shrinkWrap: true,
-                                itemCount: letters.length,
-                                separatorBuilder: (_, _) => const SizedBox(width: 4),
-                                itemBuilder: (_, i) => InkWell(
-                                  borderRadius: BorderRadius.circular(6),
-                                  onTap: () => _jumpToLetter(letters[i], entries, isTv: isTv),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.07),
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                                    ),
-                                    child: Text(
-                                      letters[i],
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        color: Colors.white70,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                        if (dialLetters.length > 2) ...[
+                          const SizedBox(height: 8),
+                          _RotaryLetterDial(
+                            letters: dialLetters,
+                            selected: _selectedShelfLetter,
+                            onChanged: (letter) => _selectShelfLetter(letter, dialLetters),
+                          ),
                         ],
-                      ),
+                      ],
                     ),
+                  ),
                 ],
               ),
             ),
@@ -1614,4 +1683,277 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
       ),
     );
   }
+}
+
+/// Curved Rotary A–Z Dial Wheel for switching between bookcase shelves (`ALL`, `#`, `A`..`Z`).
+/// Supports smooth swipe left/right on phone/touch, tap on any visible arc letter,
+/// and D-pad Left/Right on Android TV with a glowing center notch.
+class _RotaryLetterDial extends StatefulWidget {
+  const _RotaryLetterDial({
+    required this.letters,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<String> letters;
+  final String selected;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_RotaryLetterDial> createState() => _RotaryLetterDialState();
+}
+
+class _RotaryLetterDialState extends State<_RotaryLetterDial> {
+  bool _focused = false;
+  double _dragAccum = 0.0;
+
+  int get _selectedIndex {
+    final idx = widget.letters.indexOf(widget.selected);
+    return idx >= 0 ? idx : 0;
+  }
+
+  void _step(int delta) {
+    if (widget.letters.isEmpty) return;
+    final next = (_selectedIndex + delta).clamp(0, widget.letters.length - 1);
+    if (next != _selectedIndex) {
+      widget.onChanged(widget.letters[next]);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final selIdx = _selectedIndex;
+    final maxW = (MediaQuery.sizeOf(context).width - 40).clamp(240.0, 380.0);
+
+    return Focus(
+      onFocusChange: (f) => setState(() => _focused = f),
+      onKeyEvent: (_, event) {
+        if (event is KeyDownEvent || event is KeyRepeatEvent) {
+          if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+            _step(-1);
+            return KeyEventResult.handled;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+            _step(1);
+            return KeyEventResult.handled;
+          }
+        }
+        return KeyEventResult.ignored;
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragStart: (_) => _dragAccum = 0.0,
+        onHorizontalDragUpdate: (details) {
+          _dragAccum += details.delta.dx;
+          const stepThreshold = 30.0;
+          if (_dragAccum <= -stepThreshold) {
+            _dragAccum += stepThreshold;
+            _step(1);
+          } else if (_dragAccum >= stepThreshold) {
+            _dragAccum -= stepThreshold;
+            _step(-1);
+          }
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          width: maxW,
+          height: 50,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFF1B1E2A), Color(0xFF101219)],
+            ),
+            border: Border.all(
+              color: _focused ? Colors.white.withValues(alpha: 0.75) : Colors.white.withValues(alpha: 0.14),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: _focused ? accent.withValues(alpha: 0.35) : Colors.black.withValues(alpha: 0.65),
+                blurRadius: _focused ? 18 : 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(27),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Curved rotary arc + tick notches painted behind the letters
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _RotaryDialArcPainter(
+                      accent: accent,
+                      focused: _focused,
+                    ),
+                  ),
+                ),
+
+                // Left chevron button
+                Positioned(
+                  left: 6,
+                  child: GestureDetector(
+                    onTap: selIdx > 0 ? () => _step(-1) : null,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(
+                        Icons.chevron_left_rounded,
+                        size: 20,
+                        color: selIdx > 0 ? Colors.white70 : Colors.white24,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Right chevron button
+                Positioned(
+                  right: 6,
+                  child: GestureDetector(
+                    onTap: selIdx < widget.letters.length - 1 ? () => _step(1) : null,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: selIdx < widget.letters.length - 1 ? Colors.white70 : Colors.white24,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Curved arc letter slots (-3 .. 0 .. +3)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (int offset = -3; offset <= 3; offset++) ...[
+                        Builder(
+                          builder: (context) {
+                            final idx = selIdx + offset;
+                            final inRange = idx >= 0 && idx < widget.letters.length;
+                            final label = inRange ? widget.letters[idx] : '';
+                            final isCenter = offset == 0;
+                            final absOff = offset.abs();
+                            final arcDy = absOff * absOff * 1.9;
+                            final scale = isCenter ? 1.0 : (1.0 - absOff * 0.12).clamp(0.65, 1.0);
+                            final opacity = inRange
+                                ? (isCenter ? 1.0 : (1.0 - absOff * 0.25).clamp(0.22, 0.8))
+                                : 0.0;
+
+                            return Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: inRange ? () => widget.onChanged(label) : null,
+                                child: Transform.translate(
+                                  offset: Offset(0, arcDy),
+                                  child: Transform.scale(
+                                    scale: scale,
+                                    child: AnimatedOpacity(
+                                      opacity: opacity,
+                                      duration: const Duration(milliseconds: 180),
+                                      child: Center(
+                                        child: isCenter
+                                            ? Container(
+                                                padding: EdgeInsets.symmetric(
+                                                  horizontal: label.length > 1 ? 8 : 10,
+                                                  vertical: 5,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: accent,
+                                                  borderRadius: BorderRadius.circular(16),
+                                                  border: Border.all(
+                                                    color: _focused
+                                                        ? Colors.white
+                                                        : Colors.white.withValues(alpha: 0.35),
+                                                    width: 1.4,
+                                                  ),
+                                                  boxShadow: [
+                                                    BoxShadow(
+                                                      color: accent.withValues(alpha: 0.65),
+                                                      blurRadius: 12,
+                                                    ),
+                                                  ],
+                                                ),
+                                                child: Text(
+                                                  label,
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                    fontSize: label.length > 1 ? 10.5 : 13,
+                                                    fontWeight: FontWeight.w900,
+                                                    color: Colors.white,
+                                                    letterSpacing: 0.4,
+                                                  ),
+                                                ),
+                                              )
+                                            : Text(
+                                                label,
+                                                maxLines: 1,
+                                                style: TextStyle(
+                                                  fontSize: label.length > 1 ? 10 : 12.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Colors.white70,
+                                                ),
+                                              ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RotaryDialArcPainter extends CustomPainter {
+  const _RotaryDialArcPainter({required this.accent, required this.focused});
+
+  final Color accent;
+  final bool focused;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    // Subtle curved horizon arc mimicking a physical rotary dial rim
+    final arcPaint = Paint()
+      ..color = Colors.white.withValues(alpha: focused ? 0.16 : 0.08)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+
+    final path = Path()
+      ..moveTo(24, size.height - 6)
+      ..quadraticBezierTo(cx, 2, size.width - 24, size.height - 6);
+    canvas.drawPath(path, arcPaint);
+
+    // Top center pointer notch
+    final notchPaint = Paint()
+      ..color = focused ? Colors.white : accent.withValues(alpha: 0.85)
+      ..style = PaintingStyle.fill;
+    final notch = Path()
+      ..moveTo(cx - 4, 2)
+      ..lineTo(cx + 4, 2)
+      ..lineTo(cx, 7)
+      ..close();
+    canvas.drawPath(notch, notchPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RotaryDialArcPainter oldDelegate) =>
+      oldDelegate.accent != accent || oldDelegate.focused != focused;
 }

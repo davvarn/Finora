@@ -251,6 +251,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ? 'Series'
                 : (widget.collectionType == 'movies' ? 'Movie' : null)));
 
+    final local = ref.watch(localSettingsProvider);
+    final useBookcase = local.isBookcaseEnabledFor(_libraryKey);
+
     final query = (
       parentId: widget.parentId,
       personId: widget.personId,
@@ -258,13 +261,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       includeItemTypes: effectiveIncludeItemTypes,
       sortBy: _sortBy,
       sortOrder: _sortOrder,
-      startIndex: _page * _pageSize,
-      limit: _pageSize,
+      startIndex: useBookcase ? 0 : _page * _pageSize,
+      limit: useBookcase ? 2500 : _pageSize,
     );
 
     final asyncItems = ref.watch(libraryItemsProvider(query));
-    final local = ref.watch(localSettingsProvider);
-    final useBookcase = local.isBookcaseEnabledFor(_libraryKey);
     final itemsPerRow = local.itemsPerRowFor(_libraryKey);
     final size = MediaQuery.sizeOf(context);
     final wide = size.width > 900;
