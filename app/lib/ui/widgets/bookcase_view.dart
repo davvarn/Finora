@@ -306,7 +306,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                         : LayoutBuilder(
                             builder: (context, constraints) {
                               final availH = constraints.maxHeight;
-                              final caseHeight = (availH - 64).clamp(185.0, isTv ? 300.0 : 260.0);
+                              final caseHeight = (availH - 72).clamp(160.0, isTv ? 290.0 : 255.0);
                               return Center(
                                 child: Container(
                                   margin: EdgeInsets.symmetric(horizontal: isTv ? 36 : 10, vertical: 2),
@@ -333,7 +333,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                                     children: [
                                       // Warm Recessed Overhead Cove LED Strip
                                       Container(
-                                        height: 2.5,
+                                        height: 2.0,
                                         margin: const EdgeInsets.symmetric(horizontal: 28),
                                         decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(4),
@@ -425,9 +425,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                                             ],
                                             stops: [0.0, 0.25, 0.82, 1.0],
                                           ),
-                                          border: Border(
-                                            top: BorderSide(color: Colors.white.withValues(alpha: 0.22), width: 1),
-                                          ),
+                                          border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 0.8),
                                           boxShadow: const [
                                             BoxShadow(
                                               color: Color(0xEE000000),
@@ -933,9 +931,6 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
                     end: Alignment.bottomCenter,
                     colors: [Color(0xFF222633), Color(0xFF0E1016)],
                   ),
-                  border: Border(
-                    bottom: BorderSide(color: Colors.white.withValues(alpha: 0.14), width: 0.8),
-                  ),
                 ),
                 child: const Text(
                   '4K',
@@ -1114,13 +1109,12 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
       decoration: BoxDecoration(
         color: const Color(0xFF101218),
         borderRadius: const BorderRadius.horizontal(right: Radius.circular(7)),
-        border: Border(
-          top: BorderSide(color: Colors.white.withValues(alpha: 0.22), width: 1),
-          right: BorderSide(color: Colors.white.withValues(alpha: 0.22), width: 1),
-          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.14), width: 1),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.22),
+          width: 1,
         ),
         boxShadow: const [
-          BoxShadow(color: Color(0xD9000000), blurRadius: 28, offset: Offset(8, 12)),
+          BoxShadow(color: Color(0xD9000000), blurRadius: 24, offset: Offset(6, 10)),
         ],
       ),
       child: Stack(
@@ -1131,15 +1125,12 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
               Container(
                 height: 18,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.only(topRight: Radius.circular(4)),
-                  gradient: const LinearGradient(
+                decoration: const BoxDecoration(
+                  borderRadius: BorderRadius.only(topRight: Radius.circular(4)),
+                  gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [Color(0xFF232734), Color(0xFF0D0F15)],
-                  ),
-                  border: Border(
-                    bottom: BorderSide(color: Colors.white.withValues(alpha: 0.18), width: 0.8),
                   ),
                 ),
                 child: Row(
@@ -1273,9 +1264,7 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
                 gradient: const LinearGradient(
                   colors: [Color(0xFF090A0F), Color(0xFF1F232E)],
                 ),
-                border: Border(
-                  left: BorderSide(color: Colors.white.withValues(alpha: 0.16), width: 0.8),
-                ),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.14), width: 0.6),
               ),
             ),
           ),
@@ -1354,7 +1343,7 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
     // Compute "Ends at HH:mm" if starting/resuming right now
     String? endsAtLabel;
     final totalTicks = fullItem.runTimeTicks ?? 0;
-    if (totalTicks > 0 && !fullItem.isSeries) {
+    if (totalTicks > 0) {
       final resumeTicks = fullItem.userData.playbackPositionTicks;
       final remainingTicks = (totalTicks - resumeTicks).clamp(0, totalTicks);
       final remainingMs = remainingTicks ~/ 10000;

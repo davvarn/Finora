@@ -515,7 +515,14 @@ class FinoraDemoBackend {
       'PrimaryImageAspectRatio': 0.667,
       'ImageTags': {'Primary': 'v1', 'Thumb': 'v1'},
       'BackdropImageTags': ['bg1'],
-      'People': people,
+      'People': people.isNotEmpty
+          ? people
+          : const [
+              {'Name': 'Astrid Lindqvist', 'Type': 'Actor', 'Role': 'Lead'},
+              {'Name': 'Henrik Solberg', 'Type': 'Actor', 'Role': 'Co-Lead'},
+              {'Name': 'Maja Holm', 'Type': 'Actor', 'Role': 'Supporting'},
+              {'Name': 'Jonas Ekström', 'Type': 'Director'},
+            ],
       'Chapters': [
         {'StartPositionTicks': 0, 'Name': 'Opening'},
         {'StartPositionTicks': (ticks * 0.35).round(), 'Name': 'Act II'},
