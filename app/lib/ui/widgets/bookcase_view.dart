@@ -35,10 +35,10 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
   bool _flippedToBack = false;
   String _shelfFilter = 'grouped'; // 'grouped' | 'watching' | 'favorites' | 'all'
 
-  static const double _slotWidth = 52.0;
-  static const double _activeSlotWidthTv = 216.0;
-  static const double _activeSlotWidthPhone = 178.0;
-  static const double _dividerWidth = 34.0;
+  static const double _slotWidth = 50.0;
+  static const double _activeSlotWidthTv = 196.0;
+  static const double _activeSlotWidthPhone = 166.0;
+  static const double _dividerWidth = 32.0;
 
   @override
   void dispose() {
@@ -149,7 +149,56 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
         ? entries[_activeIndex].item
         : null;
 
-    final caseHeight = isTv ? 320.0 : 268.0;
+    void openInspectedModal(BaseItem item) {
+      setState(() {
+        _flippedToBack = false;
+        _inspectedItem = item;
+      });
+      showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: 'Close',
+        barrierColor: Colors.black.withValues(alpha: 0.78),
+        transitionDuration: const Duration(milliseconds: 260),
+        pageBuilder: (dialogCtx, _, _) {
+          return StatefulBuilder(
+            builder: (ctx, setModalState) {
+              return _BroughtForwardCaseModal(
+                item: item,
+                posterUrl: api.posterUrl(item),
+                flippedToBack: _flippedToBack,
+                onToggleFlip: () {
+                  setModalState(() => _flippedToBack = !_flippedToBack);
+                },
+                onClose: () => Navigator.of(dialogCtx).pop(),
+                onPlay: () async {
+                  Navigator.of(dialogCtx).pop();
+                  await quickPlay(context, ref, item);
+                },
+                onOpenFullDetails: () {
+                  Navigator.of(dialogCtx).pop();
+                  openItem(context, item);
+                },
+              );
+            },
+          );
+        },
+        transitionBuilder: (_, anim, _, child) {
+          final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ).whenComplete(() {
+        if (mounted) {
+          setState(() => _inspectedItem = null);
+        }
+      });
+    }
 
     return Stack(
       children: [
@@ -232,7 +281,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                     ),
                   ),
 
-                  // Recessed Gallery Cabinet + Shelf
+                  // Recessed Gallery Cabinet + Shelf (responsive height — zero overflow)
                   Expanded(
                     child: entries.isEmpty
                         ? Center(
@@ -241,142 +290,145 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                               style: const TextStyle(color: Colors.white54, fontSize: 15),
                             ),
                           )
-                        : Center(
-                            child: Container(
-                              margin: EdgeInsets.symmetric(horizontal: isTv ? 36 : 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(8),
-                                gradient: const LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [Color(0xFF121318), Color(0xFF0B0C10), Color(0xFF07080B)],
-                                  stops: [0.0, 0.6, 1.0],
+                        : LayoutBuilder(
+                            builder: (context, constraints) {
+                              final availH = constraints.maxHeight;
+                              final caseHeight = (availH - 76).clamp(160.0, isTv ? 268.0 : 240.0);
+                              return Center(
+                                child: Container(
+                                  margin: EdgeInsets.symmetric(horizontal: isTv ? 36 : 10, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(8),
+                                    gradient: const LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [Color(0xFF121318), Color(0xFF0B0C10), Color(0xFF07080B)],
+                                      stops: [0.0, 0.6, 1.0],
+                                    ),
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Color(0xF5000000),
+                                        blurRadius: 48,
+                                        spreadRadius: 2,
+                                        offset: Offset(0, 20),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      // Warm Recessed Overhead Cove LED Strip
+                                      Container(
+                                        height: 2.5,
+                                        margin: const EdgeInsets.symmetric(horizontal: 28),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(4),
+                                          gradient: const LinearGradient(
+                                            colors: [
+                                              Colors.transparent,
+                                              Color(0xC7FFF4E4),
+                                              Colors.transparent,
+                                            ],
+                                          ),
+                                          boxShadow: const [
+                                            BoxShadow(
+                                              color: Color(0x22FFECD2),
+                                              blurRadius: 30,
+                                              spreadRadius: 8,
+                                              offset: Offset(0, 8),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+
+                                      // Shelf Track
+                                      SizedBox(
+                                        height: caseHeight + 36,
+                                        child: ListView.builder(
+                                          controller: _scrollCtrl,
+                                          scrollDirection: Axis.horizontal,
+                                          clipBehavior: Clip.none,
+                                          padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
+                                          itemCount: entries.length,
+                                          itemBuilder: (ctx, idx) {
+                                            final entry = entries[idx];
+                                            if (entry.isDivider) {
+                                              return _ShelfDividerPlate(
+                                                label: entry.dividerLabel!,
+                                                accent: entry.dividerColor!,
+                                                width: _dividerWidth,
+                                                height: caseHeight + 8,
+                                              );
+                                            }
+                                            final item = entry.item!;
+                                            final isActive = idx == _activeIndex;
+                                            final distance = (idx - _activeIndex).abs();
+                                            return _Keepcase3DSlot(
+                                              item: item,
+                                              baseWidth: _slotWidth,
+                                              activeWidth: isTv ? _activeSlotWidthTv : _activeSlotWidthPhone,
+                                              caseHeight: caseHeight,
+                                              isActive: isActive,
+                                              distanceFromActive: distance,
+                                              posterUrl: api.posterUrl(item),
+                                              onFocusOrHover: () {
+                                                if (_activeIndex != idx) {
+                                                  setState(() => _activeIndex = idx);
+                                                  if (!isTv) HapticFeedback.selectionClick();
+                                                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                                                    if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
+                                                  });
+                                                }
+                                              },
+                                              onTap: () {
+                                                if (_activeIndex != idx) {
+                                                  setState(() => _activeIndex = idx);
+                                                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                                                    if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
+                                                  });
+                                                } else {
+                                                  openInspectedModal(item);
+                                                }
+                                              },
+                                            );
+                                          },
+                                        ),
+                                      ),
+
+                                      // Beveled Metallic-Graphite Shelf Ledge
+                                      Container(
+                                        height: 20,
+                                        decoration: BoxDecoration(
+                                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(7)),
+                                          gradient: const LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: [
+                                              Color(0xFF2B2E3B),
+                                              Color(0xFF171921),
+                                              Color(0xFF0D0E13),
+                                              Color(0xFF07080B),
+                                            ],
+                                            stops: [0.0, 0.25, 0.82, 1.0],
+                                          ),
+                                          border: Border(
+                                            top: BorderSide(color: Colors.white.withValues(alpha: 0.22), width: 1),
+                                          ),
+                                          boxShadow: const [
+                                            BoxShadow(
+                                              color: Color(0xEE000000),
+                                              blurRadius: 28,
+                                              offset: Offset(0, 14),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0xF5000000),
-                                    blurRadius: 64,
-                                    spreadRadius: 4,
-                                    offset: Offset(0, 28),
-                                  ),
-                                ],
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  // Warm Recessed Overhead Cove LED Strip
-                                  Container(
-                                    height: 2.5,
-                                    margin: const EdgeInsets.symmetric(horizontal: 28),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(4),
-                                      gradient: const LinearGradient(
-                                        colors: [
-                                          Colors.transparent,
-                                          Color(0xC7FFF4E4),
-                                          Colors.transparent,
-                                        ],
-                                      ),
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0x22FFECD2),
-                                          blurRadius: 36,
-                                          spreadRadius: 10,
-                                          offset: Offset(0, 10),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-
-                                  // Shelf Track (extra top room so lifted active case + ribbon never clip)
-                                  SizedBox(
-                                    height: caseHeight + 42,
-                                    child: ListView.builder(
-                                      controller: _scrollCtrl,
-                                      scrollDirection: Axis.horizontal,
-                                      clipBehavior: Clip.none,
-                                      padding: const EdgeInsets.fromLTRB(36, 28, 36, 0),
-                                      itemCount: entries.length,
-                                      itemBuilder: (ctx, idx) {
-                                        final entry = entries[idx];
-                                        if (entry.isDivider) {
-                                          return _ShelfDividerPlate(
-                                            label: entry.dividerLabel!,
-                                            accent: entry.dividerColor!,
-                                            width: _dividerWidth,
-                                            height: caseHeight + 12,
-                                          );
-                                        }
-                                        final item = entry.item!;
-                                        final isActive = idx == _activeIndex;
-                                        final distance = (idx - _activeIndex).abs();
-                                        return _Keepcase3DSlot(
-                                          item: item,
-                                          baseWidth: _slotWidth,
-                                          activeWidth: isTv ? _activeSlotWidthTv : _activeSlotWidthPhone,
-                                          caseHeight: caseHeight,
-                                          isActive: isActive,
-                                          distanceFromActive: distance,
-                                          posterUrl: api.posterUrl(item),
-                                          onFocusOrHover: () {
-                                            if (_activeIndex != idx) {
-                                              setState(() => _activeIndex = idx);
-                                              if (!isTv) HapticFeedback.selectionClick();
-                                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                                if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
-                                              });
-                                            }
-                                          },
-                                          onTap: () {
-                                            if (_activeIndex != idx) {
-                                              setState(() => _activeIndex = idx);
-                                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                                if (mounted) _scrollToEntry(idx, entries, isTv: isTv);
-                                              });
-                                            } else {
-                                              setState(() {
-                                                _flippedToBack = false;
-                                                _inspectedItem = item;
-                                              });
-                                            }
-                                          },
-                                        );
-                                      },
-                                    ),
-                                  ),
-
-                                  // Beveled Metallic-Graphite Shelf Ledge
-                                  Container(
-                                    height: 22,
-                                    decoration: BoxDecoration(
-                                      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(7)),
-                                      gradient: const LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: [
-                                          Color(0xFF2B2E3B),
-                                          Color(0xFF171921),
-                                          Color(0xFF0D0E13),
-                                          Color(0xFF07080B),
-                                        ],
-                                        stops: [0.0, 0.25, 0.82, 1.0],
-                                      ),
-                                      border: Border(
-                                        top: BorderSide(color: Colors.white.withValues(alpha: 0.22), width: 1),
-                                      ),
-                                      boxShadow: const [
-                                        BoxShadow(
-                                          color: Color(0xEE000000),
-                                          blurRadius: 34,
-                                          offset: Offset(0, 18),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
+                              );
+                            },
                           ),
                   ),
 
@@ -467,26 +519,6 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
             ),
           ),
         ),
-
-        // Brought-Forward 3D Case Inspection Overlay
-        if (_inspectedItem != null)
-          _BroughtForwardCaseModal(
-            item: _inspectedItem!,
-            posterUrl: api.posterUrl(_inspectedItem!),
-            flippedToBack: _flippedToBack,
-            onToggleFlip: () => setState(() => _flippedToBack = !_flippedToBack),
-            onClose: () => setState(() => _inspectedItem = null),
-            onPlay: () async {
-              final it = _inspectedItem!;
-              setState(() => _inspectedItem = null);
-              await quickPlay(context, ref, it);
-            },
-            onOpenFullDetails: () {
-              final it = _inspectedItem!;
-              setState(() => _inspectedItem = null);
-              openItem(context, it);
-            },
-          ),
       ],
     );
   }
@@ -691,9 +723,9 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
                 curve: Curves.easeOutCubic,
                 builder: (context, t, _) {
                   // Smooth lift + 3D pull-out perspective
-                  final liftY = -12.0 * t;
-                  final spineAngleY = 0.24 * t;
-                  final coverAngleY = -0.34 * t;
+                  final liftY = -10.0 * t;
+                  final spineAngleY = 0.16 * t;
+                  final coverAngleY = -0.22 * t;
                   final visibleCoverW = coverWidth * t;
 
                   return Transform.translate(
@@ -1178,8 +1210,8 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final size = MediaQuery.sizeOf(context);
     final isWide = size.width > 740;
-    final caseW = isWide ? 248.0 : 192.0;
-    final caseH = isWide ? 372.0 : 288.0;
+    final caseW = isWide ? 196.0 : 152.0;
+    final caseH = isWide ? 294.0 : 228.0;
 
     final caseWidget = GestureDetector(
       onTap: onToggleFlip,
@@ -1390,34 +1422,51 @@ class _BroughtForwardCaseModal extends ConsumerWidget {
         return KeyEventResult.ignored;
       },
       child: Material(
-        color: Colors.black.withValues(alpha: 0.72),
-        child: InkWell(
+        type: MaterialType.transparency,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onClose,
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: GestureDetector(
                 onTap: () {},
-                child: isWide
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          caseWidget,
-                          const SizedBox(width: 44),
-                          details,
-                        ],
-                      )
-                    : SingleChildScrollView(
-                        child: Column(
+                child: Container(
+                  padding: EdgeInsets.all(isWide ? 28 : 20),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10121A).withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Colors.black,
+                        blurRadius: 60,
+                        spreadRadius: 8,
+                        offset: Offset(0, 24),
+                      ),
+                    ],
+                  ),
+                  child: isWide
+                      ? Row(
                           mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             caseWidget,
-                            const SizedBox(height: 20),
+                            const SizedBox(width: 36),
                             details,
                           ],
+                        )
+                      : SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              caseWidget,
+                              const SizedBox(height: 18),
+                              details,
+                            ],
+                          ),
                         ),
-                      ),
+                ),
               ),
             ),
           ),

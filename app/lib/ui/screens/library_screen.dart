@@ -3,12 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/localization.dart';
 import '../../core/models.dart';
-import '../../core/pro_service.dart';
 import '../../core/session.dart';
 import '../widgets/bookcase_view.dart';
 import '../widgets/cards.dart';
 import '../widgets/genre_picker_sheet.dart';
-import '../widgets/pro_and_kofi_widgets.dart';
 import '../widgets/reorder_libraries_dialog.dart';
 import '../widgets/server_offline_view.dart';
 import '../widgets/track_picker.dart';
@@ -179,7 +177,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   String _sortOrder = 'Ascending';
   int _page = 0;
   String? _selectedGenre;
-  bool _bookcaseMode = false;
   static const int _pageSize = 100;
 
   @override
@@ -266,11 +263,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     );
 
     final asyncItems = ref.watch(libraryItemsProvider(query));
-    final isPro = ref.watch(isFinoraProProvider);
-    // Open Beta testers get free preview access to the 3D Bookcase; set to false for full Pro gating post-beta.
-    final bookcaseBetaPreview = DateTime.now().year >= 0; // true during Open Beta
-    final canUseBookcase = isPro || bookcaseBetaPreview;
     final local = ref.watch(localSettingsProvider);
+    final useBookcase = local.isBookcaseEnabledFor(_libraryKey);
     final itemsPerRow = local.itemsPerRowFor(_libraryKey);
     final size = MediaQuery.sizeOf(context);
     final wide = size.width > 900;
@@ -280,6 +274,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final cols = wide ? itemsPerRow : (isPhone ? phoneCols : (itemsPerRow / 2).ceil().clamp(2, 5));
     final displayedPerRow = isPhone ? cols : itemsPerRow;
 
+    final pillStyle = FilledButton.styleFrom(
+      backgroundColor: Colors.white.withValues(alpha: 0.08),
+      foregroundColor: Colors.white.withValues(alpha: 0.92),
+      elevation: 0,
+      padding: EdgeInsets.symmetric(horizontal: isPhone ? 12 : 14, vertical: isPhone ? 8 : 10),
+      minimumSize: Size(0, isPhone ? 34 : 38),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.13)),
+      ),
+      textStyle: TextStyle(fontSize: isPhone ? 12.5 : 13, fontWeight: FontWeight.w600),
+    );
+
     return Scaffold(
       backgroundColor: local.ambientBackdrop ? Colors.transparent : null,
       appBar: AppBar(
@@ -287,12 +294,26 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         actions: [
           if (isLibrariesTabScreen)
             Padding(
-              padding: const EdgeInsets.only(right: 24),
-              child: FilledButton.tonalIcon(
-                onPressed: () => ReorderLibrariesDialog.show(context),
-                icon: const Icon(Icons.swap_vert, size: 16),
-                label: Text(tr(ref, 'settings_reorder_libraries')),
-              ),
+              padding: EdgeInsets.only(right: isPhone ? 12 : 24),
+              child: isPhone
+                  ? IconButton(
+                      tooltip: tr(ref, 'settings_reorder_libraries'),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.08),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                        ),
+                      ),
+                      onPressed: () => ReorderLibrariesDialog.show(context),
+                      icon: const Icon(Icons.swap_vert_rounded, size: 20),
+                    )
+                  : FilledButton.tonalIcon(
+                      style: pillStyle,
+                      onPressed: () => ReorderLibrariesDialog.show(context),
+                      icon: const Icon(Icons.swap_vert_rounded, size: 16),
+                      label: Text(tr(ref, 'settings_reorder_libraries')),
+                    ),
             ),
         ],
       ),
@@ -399,90 +420,47 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               child: Row(
                                 children: [
                                   FilledButton.tonalIcon(
-                                    style: FilledButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                      backgroundColor: (_bookcaseMode && canUseBookcase) ? Theme.of(context).colorScheme.primary : null,
-                                      foregroundColor: (_bookcaseMode && canUseBookcase) ? Colors.white : null,
-                                    ),
-                                    onPressed: () {
-                                      if (!canUseBookcase) {
-                                        FinoraProDialog.show(context);
-                                        return;
-                                      }
-                                      setState(() => _bookcaseMode = !_bookcaseMode);
-                                    },
-                                    icon: Icon(
-                                      (_bookcaseMode && canUseBookcase)
-                                          ? Icons.grid_view_rounded
-                                          : (canUseBookcase ? Icons.shelves : Icons.workspace_premium_rounded),
-                                      size: 15,
-                                      color: !canUseBookcase ? const Color(0xFFFFC83D) : null,
-                                    ),
-                                    label: Text(
-                                      (_bookcaseMode && canUseBookcase)
-                                          ? tr(ref, 'view_grid')
-                                          : (isPro
-                                              ? tr(ref, 'view_bookcase')
-                                              : (canUseBookcase
-                                                  ? '${tr(ref, 'view_bookcase')} (Beta)'
-                                                  : '${tr(ref, 'view_bookcase')} · PRO')),
-                                      style: const TextStyle(fontSize: 12.5),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  FilledButton.tonalIcon(
-                                    style: FilledButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    ),
+                                    style: pillStyle,
                                     onPressed: _showGenreDialog,
                                     icon: Icon(
                                       Icons.category_rounded,
                                       size: 15,
-                                      color: effectiveGenre != null ? Theme.of(context).colorScheme.primary : null,
+                                      color: effectiveGenre != null ? Theme.of(context).colorScheme.primary : Colors.white70,
                                     ),
-                                    label: Text(effectiveGenre ?? tr(ref, 'all_categories'), style: const TextStyle(fontSize: 12.5)),
+                                    label: Text(effectiveGenre ?? tr(ref, 'all_categories')),
                                   ),
                                   const SizedBox(width: 8),
                                   FilledButton.tonalIcon(
-                                    style: FilledButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                    ),
+                                    style: pillStyle,
                                     onPressed: _showSortDialog,
                                     icon: Icon(
-                                      _sortOrder == 'Ascending' ? Icons.arrow_upward : Icons.arrow_downward,
+                                      _sortOrder == 'Ascending' ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
                                       size: 15,
+                                      color: Colors.white70,
                                     ),
-                                    label: Text(_sortLabel(_sortBy), style: const TextStyle(fontSize: 12.5)),
+                                    label: Text(_sortLabel(_sortBy)),
                                   ),
                                   const SizedBox(width: 8),
                                   if (isLibrariesTab) ...[
                                     FilledButton.tonalIcon(
-                                      style: FilledButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                      ),
+                                      style: pillStyle,
                                       onPressed: () {
                                         Navigator.of(context).push(
                                           MaterialPageRoute(builder: (_) => const LiveTvScreen()),
                                         );
                                       },
-                                      icon: const Icon(Icons.live_tv_rounded, size: 15),
-                                      label: Text(tr(ref, 'live_tv_title'), style: const TextStyle(fontSize: 12.5)),
+                                      icon: const Icon(Icons.live_tv_rounded, size: 15, color: Colors.white70),
+                                      label: Text(tr(ref, 'live_tv_title')),
                                     ),
                                     const SizedBox(width: 8),
                                   ],
-                                  FilledButton.tonalIcon(
-                                    style: FilledButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                  if (!useBookcase)
+                                    FilledButton.tonalIcon(
+                                      style: pillStyle,
+                                      onPressed: () => _showItemsPerRowDialog(displayedPerRow, isPhone: true),
+                                      icon: const Icon(Icons.grid_view_rounded, size: 15, color: Colors.white70),
+                                      label: Text('$displayedPerRow ${tr(ref, 'items_per_row_short')}'),
                                     ),
-                                    onPressed: () => _showItemsPerRowDialog(displayedPerRow, isPhone: true),
-                                    icon: const Icon(Icons.grid_view_rounded, size: 15),
-                                    label: Text('$displayedPerRow ${tr(ref, 'items_per_row_short')}', style: const TextStyle(fontSize: 12.5)),
-                                  ),
                                 ],
                               ),
                             ),
@@ -510,66 +488,43 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               runSpacing: 8,
                               children: [
                                 FilledButton.tonalIcon(
+                                  style: pillStyle,
                                   onPressed: _showGenreDialog,
                                   icon: Icon(
                                     Icons.category_rounded,
-                                    size: 16,
-                                    color: effectiveGenre != null ? Theme.of(context).colorScheme.primary : null,
+                                    size: 15,
+                                    color: effectiveGenre != null ? Theme.of(context).colorScheme.primary : Colors.white70,
                                   ),
                                   label: Text(effectiveGenre ?? tr(ref, 'all_categories')),
                                 ),
                                 FilledButton.tonalIcon(
+                                  style: pillStyle,
                                   onPressed: _showSortDialog,
                                   icon: Icon(
-                                    _sortOrder == 'Ascending' ? Icons.arrow_upward : Icons.arrow_downward,
-                                    size: 16,
+                                    _sortOrder == 'Ascending' ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+                                    size: 15,
+                                    color: Colors.white70,
                                   ),
                                   label: Text('${tr(ref, 'sort_by')}: ${_sortLabel(_sortBy)}'),
                                 ),
                                 if (isLibrariesTab)
                                   FilledButton.tonalIcon(
+                                    style: pillStyle,
                                     onPressed: () {
                                       Navigator.of(context).push(
                                         MaterialPageRoute(builder: (_) => const LiveTvScreen()),
                                       );
                                     },
-                                    icon: const Icon(Icons.live_tv_rounded, size: 16),
+                                    icon: const Icon(Icons.live_tv_rounded, size: 15, color: Colors.white70),
                                     label: Text(tr(ref, 'live_tv_title')),
                                   ),
-                                FilledButton.tonalIcon(
-                                  onPressed: () => _showItemsPerRowDialog(displayedPerRow, isPhone: false),
-                                  icon: const Icon(Icons.grid_view_rounded, size: 16),
-                                  label: Text('$displayedPerRow ${tr(ref, 'items_per_row_short')}'),
-                                ),
-                                FilledButton.tonalIcon(
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: (_bookcaseMode && canUseBookcase) ? Theme.of(context).colorScheme.primary : null,
-                                    foregroundColor: (_bookcaseMode && canUseBookcase) ? Colors.white : null,
+                                if (!useBookcase)
+                                  FilledButton.tonalIcon(
+                                    style: pillStyle,
+                                    onPressed: () => _showItemsPerRowDialog(displayedPerRow, isPhone: false),
+                                    icon: const Icon(Icons.grid_view_rounded, size: 15, color: Colors.white70),
+                                    label: Text('$displayedPerRow ${tr(ref, 'items_per_row_short')}'),
                                   ),
-                                  onPressed: () {
-                                    if (!canUseBookcase) {
-                                      FinoraProDialog.show(context);
-                                      return;
-                                    }
-                                    setState(() => _bookcaseMode = !_bookcaseMode);
-                                  },
-                                  icon: Icon(
-                                    (_bookcaseMode && canUseBookcase)
-                                        ? Icons.grid_view_rounded
-                                        : (canUseBookcase ? Icons.shelves : Icons.workspace_premium_rounded),
-                                    size: 16,
-                                    color: !canUseBookcase ? const Color(0xFFFFC83D) : null,
-                                  ),
-                                  label: Text(
-                                    (_bookcaseMode && canUseBookcase)
-                                        ? tr(ref, 'view_grid')
-                                        : (isPro
-                                            ? tr(ref, 'view_bookcase')
-                                            : (canUseBookcase
-                                                ? '${tr(ref, 'view_bookcase')} (Beta)'
-                                                : '${tr(ref, 'view_bookcase')} · PRO')),
-                                  ),
-                                ),
                               ],
                             ),
                           ],
@@ -585,9 +540,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     ),
                   ),
                 )
-              else if (_bookcaseMode && canUseBookcase)
+              else if (useBookcase)
                 SliverFillRemaining(
-                  hasScrollBody: true,
+                  hasScrollBody: false,
                   child: BookcaseLibraryView(items: items),
                 )
               else
@@ -609,14 +564,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     ),
                   ),
                 ),
-              if (result.total > _pageSize)
+              if (result.total > _pageSize && !useBookcase)
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    padding: EdgeInsets.fromLTRB(16, 20, 16, isPhone ? 96 : 32),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         FilledButton.tonal(
+                          style: pillStyle,
                           onPressed: _page > 0
                               ? () {
                                   setState(() => _page--);
@@ -629,15 +585,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               : null,
                           child: Text(tr(ref, 'previous_page')),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 14),
                         Text(
                           tr(ref, 'page_x_of_y')
                               .replaceAll('{x}', '${_page + 1}')
                               .replaceAll('{y}', '${((result.total + _pageSize - 1) / _pageSize).ceil()}'),
-                          style: const TextStyle(color: Colors.white70),
+                          style: const TextStyle(color: Colors.white70, fontSize: 13),
                         ),
-                        const SizedBox(width: 16),
+                        const SizedBox(width: 14),
                         FilledButton.tonal(
+                          style: pillStyle,
                           onPressed: (_page + 1) * _pageSize < result.total
                               ? () {
                                   setState(() => _page++);
@@ -654,7 +611,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     ),
                   ),
                 ),
-              const SliverToBoxAdapter(child: SizedBox(height: 36)),
+              if (!useBookcase) SliverToBoxAdapter(child: SizedBox(height: isPhone ? 72 : 36)),
             ],
           );
         },

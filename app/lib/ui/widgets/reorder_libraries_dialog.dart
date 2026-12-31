@@ -65,15 +65,23 @@ class _ReorderLibrariesDialogState extends ConsumerState<ReorderLibrariesDialog>
 
     return AlertDialog(
       backgroundColor: const Color(0xFF161622),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: Row(
         children: [
-          const Icon(Icons.swap_vert_circle_outlined, color: Colors.blueAccent),
+          const Icon(Icons.swap_vert_circle_outlined, color: Colors.blueAccent, size: 22),
           const SizedBox(width: 10),
-          Text(tr(ref, 'settings_reorder_libraries')),
+          Expanded(
+            child: Text(
+              tr(ref, 'settings_reorder_libraries'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+          ),
         ],
       ),
       content: SizedBox(
-        width: 520,
+        width: (MediaQuery.sizeOf(context).width - 48).clamp(280.0, 520.0),
         height: 420,
         child: asyncViews.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -121,12 +129,14 @@ class _ReorderLibrariesDialogState extends ConsumerState<ReorderLibrariesDialog>
                           border: Border.all(color: Colors.white12),
                         ),
                         child: ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                          horizontalTitleGap: 8,
                           leading: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Container(
-                                width: 28,
-                                alignment: Alignment.center,
+                              SizedBox(
+                                width: 22,
                                 child: Text(
                                   '#${i + 1}',
                                   style: const TextStyle(
@@ -136,24 +146,32 @@ class _ReorderLibrariesDialogState extends ConsumerState<ReorderLibrariesDialog>
                                   ),
                                 ),
                               ),
-                              Icon(_iconFor(item), color: Theme.of(context).colorScheme.primary),
+                              Icon(_iconFor(item), size: 20, color: Theme.of(context).colorScheme.primary),
                             ],
                           ),
                           title: Text(
                             item.name,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.arrow_upward, size: 20),
+                                icon: const Icon(Icons.arrow_upward, size: 18),
                                 tooltip: isSv ? 'Flytta upp' : 'Move Up',
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                 onPressed: isFirst ? null : () => _move(i, i - 1),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.arrow_downward, size: 20),
+                                icon: const Icon(Icons.arrow_downward, size: 18),
                                 tooltip: isSv ? 'Flytta ner' : 'Move Down',
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                                 onPressed: isLast ? null : () => _move(i, i + 1),
                               ),
                               ReorderableDragStartListener(

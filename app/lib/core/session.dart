@@ -618,6 +618,8 @@ class LocalSettings {
   final Map<String, int> libraryItemsPerRow;
   final bool playThemeSongs;
   final bool ambientBackdrop;
+  final String bookcaseScope; // 'off' | 'all' | 'per_library'
+  final Set<String> bookcaseLibraryKeys;
 
   const LocalSettings({
     this.customAppName,
@@ -637,7 +639,15 @@ class LocalSettings {
     this.libraryItemsPerRow = const {},
     this.playThemeSongs = true,
     this.ambientBackdrop = false,
+    this.bookcaseScope = 'off',
+    this.bookcaseLibraryKeys = const {},
   });
+
+  bool isBookcaseEnabledFor(String libraryKey) {
+    if (bookcaseScope == 'all') return true;
+    if (bookcaseScope == 'per_library') return bookcaseLibraryKeys.contains(libraryKey);
+    return false;
+  }
 
   int itemsPerRowFor(String libraryKey) =>
       (libraryItemsPerRow[libraryKey] ?? defaultItemsPerRow).clamp(4, 10);
@@ -660,6 +670,8 @@ class LocalSettings {
         'libraryItemsPerRow': libraryItemsPerRow,
         'playThemeSongs': playThemeSongs,
         'ambientBackdrop': ambientBackdrop,
+        'bookcaseScope': bookcaseScope,
+        'bookcaseLibraryKeys': bookcaseLibraryKeys.toList(),
       };
 
   factory LocalSettings.fromJson(Map<String, dynamic> j) => LocalSettings(
@@ -679,6 +691,8 @@ class LocalSettings {
         defaultItemsPerRow: (j['defaultItemsPerRow'] as num?)?.toInt().clamp(4, 10) ?? 7,
         playThemeSongs: j['playThemeSongs'] as bool? ?? true,
         ambientBackdrop: j['ambientBackdrop'] as bool? ?? false,
+        bookcaseScope: (j['bookcaseScope'] as String?) ?? 'off',
+        bookcaseLibraryKeys: ((j['bookcaseLibraryKeys'] as List?) ?? []).cast<String>().toSet(),
         libraryItemsPerRow: j['libraryItemsPerRow'] is Map
             ? {
                 for (final e in (j['libraryItemsPerRow'] as Map).entries)
@@ -743,6 +757,16 @@ class LocalSettingsNotifier extends Notifier<LocalSettings> {
   void setLibraryItemsPerRow(String libraryKey, int count) {
     final nextMap = {...state.libraryItemsPerRow, libraryKey: count.clamp(4, 10)};
     update({'libraryItemsPerRow': nextMap});
+  }
+
+  void toggleBookcaseLibrary(String libraryKey, bool enabled) {
+    final next = {...state.bookcaseLibraryKeys};
+    if (enabled) {
+      next.add(libraryKey);
+    } else {
+      next.remove(libraryKey);
+    }
+    update({'bookcaseLibraryKeys': next.toList()});
   }
 
   void setAmbientBackdrop(bool enabled) => update({'ambientBackdrop': enabled});

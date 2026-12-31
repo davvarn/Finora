@@ -143,18 +143,20 @@ class _FocusableCardState extends State<FocusableCard> {
       },
       child: AnimatedScale(
         scale: _focused ? widget.focusScale : 1,
-        duration: const Duration(milliseconds: 150),
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
           decoration: BoxDecoration(
             borderRadius: r,
             border: Border.all(
               color: _focused ? accent : Colors.transparent,
-              width: _focused ? 3 : 0,
+              width: 2.5,
             ),
             boxShadow: _focused
                 ? [
-                    BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 18, spreadRadius: 2),
+                    BoxShadow(color: accent.withValues(alpha: 0.5), blurRadius: 16, spreadRadius: 1),
                   ]
                 : const [],
           ),
@@ -302,8 +304,48 @@ class LandscapeCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+              ),
+              if (item.isEpisode && (item.seriesId?.isNotEmpty ?? false))
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () async {
+                    final series = await api.item(item.seriesId!);
+                    if (context.mounted) openItem(context, series);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.video_library_outlined,
+                          size: 12,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          tr(ref, 'go_to_series'),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
           if (subtitle.trim().isNotEmpty)
             Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12, color: Colors.white54)),

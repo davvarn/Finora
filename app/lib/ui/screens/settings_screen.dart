@@ -620,6 +620,86 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             const Divider(height: 1, color: Colors.white12),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.shelves, color: Colors.amberAccent, size: 22),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tr(ref, 'bookcase_setting_title'),
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              tr(ref, 'bookcase_setting_desc'),
+                              style: const TextStyle(color: Colors.white60, fontSize: 12.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final opt in [
+                        ('off', tr(ref, 'bookcase_scope_off')),
+                        ('all', tr(ref, 'bookcase_scope_all')),
+                        ('per_library', tr(ref, 'bookcase_scope_per_library')),
+                      ])
+                        ChoiceChip(
+                          label: Text(opt.$2, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          selected: local.bookcaseScope == opt.$1,
+                          onSelected: (_) => localNotifier.update({'bookcaseScope': opt.$1}),
+                        ),
+                    ],
+                  ),
+                  if (local.bookcaseScope == 'per_library') ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      tr(ref, 'bookcase_select_libraries'),
+                      style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 6),
+                    ...[
+                      ('Movie', tr(ref, 'nav_movies'), Icons.movie_outlined),
+                      ('Series', tr(ref, 'nav_shows'), Icons.tv_rounded),
+                      ('Movie,Series', tr(ref, 'nav_libraries'), Icons.video_library_outlined),
+                    ].map(
+                      (entry) => SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        secondary: Icon(entry.$3, size: 18, color: Colors.white70),
+                        title: Text(entry.$2, style: const TextStyle(fontSize: 13.5)),
+                        value: local.bookcaseLibraryKeys.contains(entry.$1),
+                        onChanged: (v) => localNotifier.toggleBookcaseLibrary(entry.$1, v),
+                      ),
+                    ),
+                    ...(ref.watch(userViewsProvider).value ?? const []).map(
+                      (lib) => SwitchListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.folder_outlined, size: 18, color: Colors.white54),
+                        title: Text(lib.name, style: const TextStyle(fontSize: 13.5)),
+                        value: local.bookcaseLibraryKeys.contains(lib.id),
+                        onChanged: (v) => localNotifier.toggleBookcaseLibrary(lib.id, v),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: Colors.white12),
             ListTile(
               leading: const Icon(Icons.grid_view_rounded, color: Colors.tealAccent),
               title: Text(tr(ref, 'default_items_per_row')),

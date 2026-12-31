@@ -1666,6 +1666,20 @@ class _FinoraLatestHeroCarouselState extends ConsumerState<FinoraLatestHeroCarou
                       onPressed: () => openItem(context, activeItem),
                       onUp: () => _activeCardFocusNode.requestFocus(),
                     ),
+                    if (activeItem.isEpisode && (activeItem.seriesId?.isNotEmpty ?? false)) ...[
+                      const SizedBox(width: 10),
+                      _FinoraPillButton(
+                        isPrimary: false,
+                        icon: Icons.video_library_outlined,
+                        label: tr(ref, 'go_to_series'),
+                        accent: accent,
+                        onPressed: () async {
+                          final series = await api.item(activeItem.seriesId!);
+                          if (context.mounted) openItem(context, series);
+                        },
+                        onUp: () => _activeCardFocusNode.requestFocus(),
+                      ),
+                    ],
                   ],
                 ),
               ],
