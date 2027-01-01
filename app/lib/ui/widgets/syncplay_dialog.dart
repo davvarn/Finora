@@ -93,91 +93,113 @@ class _SyncPlayDialogState extends ConsumerState<SyncPlayDialog> {
     final accent = Theme.of(context).colorScheme.primary;
     final session = ref.watch(sessionProvider);
 
-    return Dialog(
-      backgroundColor: const Color(0xFF16171E),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: Colors.white12),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 620, maxHeight: 680),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.groups_rounded, color: accent, size: 26),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'SyncPlay Watch Party',
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                        ),
-                        Text(
-                          active != null
-                              ? 'Connected to "${active.groupName}"'
-                              : 'Watch movies and shows in sync with friends',
-                          style: const TextStyle(fontSize: 13, color: Colors.white70),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    focusNode: _closeFocus,
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                    tooltip: 'Close',
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              const Divider(color: Colors.white12, height: 1),
-              const SizedBox(height: 16),
+    final size = MediaQuery.sizeOf(context);
+    final isPhone = size.width < 600;
+    final pad = isPhone ? 16.0 : 24.0;
 
-              // Content Area
-              Expanded(
-                child: active != null
-                    ? _buildActiveGroupView(active, session, accent)
-                    : _buildBrowseAndCreateView(syncPlay, accent),
-              ),
-
-              // Footer
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  if (active != null)
-                    OutlinedButton.icon(
-                      focusNode: _leaveFocus,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.redAccent,
-                        side: const BorderSide(color: Colors.redAccent),
+    return FocusScope(
+      autofocus: true,
+      child: Dialog(
+        backgroundColor: const Color(0xFF14151E),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: isPhone ? 14 : 32,
+          vertical: isPhone ? 16 : 24,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: isPhone ? size.width - 28 : 580,
+            maxHeight: (size.height - (isPhone ? 56 : 84)).clamp(300.0, 620.0),
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(pad),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Header
+                Row(
+                  children: [
+                    Container(
+                      padding: EdgeInsets.all(isPhone ? 7 : 9),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
                       ),
-                      onPressed: syncPlay.isLoading ? null : _handleLeave,
-                      icon: const Icon(Icons.exit_to_app),
-                      label: const Text('Leave Group'),
+                      child: Icon(Icons.groups_rounded, color: accent, size: isPhone ? 22 : 26),
                     ),
-                  const Spacer(),
-                  FilledButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Done'),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'SyncPlay Watch Party',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: isPhone ? 17 : 20,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            active != null
+                                ? 'Connected to "${active.groupName}"'
+                                : 'Watch movies and shows in sync with friends',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12.5, color: Colors.white70),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      focusNode: _closeFocus,
+                      icon: const Icon(Icons.close),
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: 'Close',
+                    ),
+                  ],
+                ),
+                SizedBox(height: isPhone ? 12 : 16),
+                const Divider(color: Colors.white12, height: 1),
+                SizedBox(height: isPhone ? 12 : 16),
+
+                // Content Area
+                Expanded(
+                  child: active != null
+                      ? _buildActiveGroupView(active, session, accent)
+                      : _buildBrowseAndCreateView(syncPlay, accent),
+                ),
+
+                // Footer
+                SizedBox(height: isPhone ? 12 : 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    if (active != null)
+                      OutlinedButton.icon(
+                        focusNode: _leaveFocus,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.redAccent,
+                          side: const BorderSide(color: Colors.redAccent, width: 1.8),
+                        ),
+                        onPressed: syncPlay.isLoading ? null : _handleLeave,
+                        icon: const Icon(Icons.exit_to_app, size: 18),
+                        label: const Text('Leave'),
+                      ),
+                    const Spacer(),
+                    FilledButton(
+                      autofocus: active != null,
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Done'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

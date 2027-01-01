@@ -660,13 +660,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
                                     _scrollToTop();
                                     final sp = ref.read(syncPlayProvider);
                                     final hasBanner = sp.isInGroup;
-                                    if (hasBanner && _syncPlayBannerFocusNode.canRequestFocus) {
+                                    if (hasBanner &&
+                                        _syncPlayBannerFocusNode.context != null &&
+                                        _syncPlayBannerFocusNode.canRequestFocus) {
                                       _syncPlayBannerFocusNode.requestFocus();
                                       return KeyEventResult.handled;
-                                    } else if (_heroPlayFocusNode.canRequestFocus) {
+                                    } else if (_heroPlayFocusNode.context != null &&
+                                        _heroPlayFocusNode.canRequestFocus) {
                                       _heroPlayFocusNode.requestFocus();
                                       return KeyEventResult.handled;
-                                    } else if (_heroCardFocusNode.canRequestFocus) {
+                                    } else if (_heroCardFocusNode.context != null &&
+                                        _heroCardFocusNode.canRequestFocus) {
                                       _heroCardFocusNode.requestFocus();
                                       return KeyEventResult.handled;
                                     }

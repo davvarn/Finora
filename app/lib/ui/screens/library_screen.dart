@@ -381,12 +381,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         builder: (context, ref, _) {
                           final viewsAsync = ref.watch(userViewsProvider);
                           return SizedBox(
-                            height: 110,
+                            height: 136,
                             child: viewsAsync.when(
                               loading: () => const Center(child: CircularProgressIndicator()),
                               error: (err, st) => const SizedBox.shrink(),
                               data: (views) => ListView.separated(
-                                padding: EdgeInsets.symmetric(horizontal: pad),
+                                clipBehavior: Clip.none,
+                                padding: EdgeInsets.symmetric(horizontal: pad, vertical: 10),
                                 scrollDirection: Axis.horizontal,
                                 itemCount: views.length,
                                 separatorBuilder: (ctx, idx) => const SizedBox(width: 14),

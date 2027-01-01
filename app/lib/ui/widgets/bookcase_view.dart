@@ -90,7 +90,10 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
           .toList();
       if (matching.isEmpty) return const [];
       return [
-        _ShelfEntry.divider('SHELF $_selectedShelfLetter', const Color(0xFF38BDF8)),
+        _ShelfEntry.divider(
+          tr(ref, 'bookcase_shelf').replaceAll('{letter}', _selectedShelfLetter),
+          const Color(0xFF38BDF8),
+        ),
         for (final it in matching) _ShelfEntry.item(it),
       ];
     }
@@ -114,16 +117,16 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
 
     final entries = <_ShelfEntry>[];
     if (watching.isNotEmpty) {
-      entries.add(_ShelfEntry.divider('IN WATCHING', const Color(0xFFE50914)));
+      entries.add(_ShelfEntry.divider(tr(ref, 'bookcase_watching').toUpperCase(), const Color(0xFFE50914)));
       entries.addAll(watching.map(_ShelfEntry.item));
     }
     if (favorites.isNotEmpty) {
-      entries.add(_ShelfEntry.divider('FAVORITES', const Color(0xFFFFC83D)));
+      entries.add(_ShelfEntry.divider(tr(ref, 'nav_favorites').toUpperCase(), const Color(0xFFFFC83D)));
       entries.addAll(favorites.map(_ShelfEntry.item));
     }
     if (rest.isNotEmpty) {
       if (entries.isNotEmpty) {
-        entries.add(_ShelfEntry.divider('LIBRARY', const Color(0xFF38BDF8)));
+        entries.add(_ShelfEntry.divider(tr(ref, 'nav_libraries').toUpperCase(), const Color(0xFF38BDF8)));
       }
       entries.addAll(rest.map(_ShelfEntry.item));
     }
@@ -258,8 +261,10 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
           ),
         ),
 
-        // Main 3D Bookcase Stage (blurs & recedes when a case is opened for depth-of-field)
-        AnimatedScale(
+        // Main 3D Bookcase Stage (blurs & excludes focus when a case is opened)
+        ExcludeFocus(
+          excluding: _inspectedItem != null,
+          child: AnimatedScale(
           scale: _inspectedItem != null ? 0.94 : 1.0,
           duration: const Duration(milliseconds: 420),
           curve: Curves.easeOutCubic,
@@ -501,8 +506,9 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                                               children: [
                                                 Text(
                                                   _selectedShelfLetter == 'ALL'
-                                                      ? 'ALL SHELVES'
-                                                      : 'SHELF  $_selectedShelfLetter',
+                                                      ? tr(ref, 'bookcase_all_shelves')
+                                                      : tr(ref, 'bookcase_shelf')
+                                                          .replaceAll('{letter}', _selectedShelfLetter),
                                                   style: const TextStyle(
                                                     fontSize: 9,
                                                     fontWeight: FontWeight.w900,
@@ -583,6 +589,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                           const SizedBox(height: 8),
                           _RotaryLetterDial(
                             letters: dialLetters,
+                            allLabel: tr(ref, 'filter_all').toUpperCase(),
                             selected: _selectedShelfLetter,
                             onChanged: (letter) => _selectShelfLetter(letter, dialLetters),
                           ),
@@ -594,6 +601,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
               ),
             ),
           ),
+        ),
         ),
       ],
     );
@@ -1178,22 +1186,29 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
     with TickerProviderStateMixin {
   late final AnimationController _entranceCtrl;
   late final AnimationController _ambientCtrl;
+  final FocusNode _playBtnNode = FocusNode(debugLabel: 'BookcaseModalPlay');
 
   @override
   void initState() {
     super.initState();
     _entranceCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 820),
+      duration: const Duration(milliseconds: 560),
     )..forward();
     _ambientCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 5600),
+      duration: const Duration(milliseconds: 8800),
     )..repeat();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _playBtnNode.canRequestFocus) {
+        _playBtnNode.requestFocus();
+      }
+    });
   }
 
   @override
   void dispose() {
+    _playBtnNode.dispose();
     _entranceCtrl.dispose();
     _ambientCtrl.dispose();
     super.dispose();
@@ -1237,20 +1252,20 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
           return AnimatedBuilder(
             animation: Listenable.merge([_entranceCtrl, _ambientCtrl]),
             builder: (context, _) {
-              // Stage 1 (0.0 -> 0.58): Real-life pull-out from shelf & turn 90° from spine to front cover
+              // Stage 1 (0.0 -> 0.65): Subtle real-life pull-out & turn from spine to front cover
               final pullT = Curves.easeOutCubic.transform(
-                (_entranceCtrl.value / 0.58).clamp(0.0, 1.0),
+                (_entranceCtrl.value / 0.65).clamp(0.0, 1.0),
               );
-              final entranceRotateY = -(math.pi * 0.46) * (1.0 - pullT);
-              final entranceLiftY = 44.0 * (1.0 - pullT);
-              final entranceScale = 0.78 + (0.22 * pullT);
+              final entranceRotateY = -(math.pi * 0.30) * (1.0 - pullT);
+              final entranceLiftY = 20.0 * (1.0 - pullT);
+              final entranceScale = 0.88 + (0.12 * pullT);
 
               final phase = _ambientCtrl.value * 2 * math.pi;
-              // Gentle alive 3D tilt + floating bob + gliding specular light (fades in smoothly after turn)
-              final tiltY = (math.sin(phase) * 0.14 + 0.06) * pullT;
-              final tiltX = math.cos(phase * 0.7) * 0.04 * pullT;
-              final bobY = math.sin(phase) * 4.0 * pullT;
-              final sheenShift = math.sin(phase) * 0.55;
+              // Refined, subtle breathing 3D tilt + gliding specular sheen
+              final tiltY = (math.sin(phase) * 0.045 + 0.025) * pullT;
+              final tiltX = math.cos(phase * 0.7) * 0.015 * pullT;
+              final bobY = math.sin(phase) * 1.5 * pullT;
+              final sheenShift = math.sin(phase) * 0.35;
 
               final totalAngleY =
                   entranceRotateY + flipAngle + (flipAngle > math.pi / 2 ? -tiltY : tiltY);
@@ -1492,6 +1507,7 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
           alignment: isWide ? WrapAlignment.start : WrapAlignment.center,
           children: [
             FilledButton.icon(
+              focusNode: _playBtnNode,
               autofocus: true,
               onPressed: widget.onPlay,
               icon: const Icon(Icons.play_arrow_rounded),
@@ -1518,58 +1534,48 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
       ],
     );
 
-    return Focus(
-      autofocus: false,
-      onKeyEvent: (_, event) {
-        if (event is KeyDownEvent &&
-            (event.logicalKey == LogicalKeyboardKey.escape ||
-                event.logicalKey == LogicalKeyboardKey.goBack)) {
-          widget.onClose();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      child: Material(
-        type: MaterialType.transparency,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onClose,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: GestureDetector(
-                onTap: () {},
-                child: Container(
-                  padding: EdgeInsets.all(isWide ? 28 : 20),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10121A).withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black,
-                        blurRadius: 60,
-                        spreadRadius: 8,
-                        offset: Offset(0, 24),
+    return FocusScope(
+      autofocus: true,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, event) {
+          if (event is KeyDownEvent &&
+              (event.logicalKey == LogicalKeyboardKey.escape ||
+                  event.logicalKey == LogicalKeyboardKey.goBack)) {
+            widget.onClose();
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: Material(
+          type: MaterialType.transparency,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onClose,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: GestureDetector(
+                  onTap: () {},
+                  child: FocusTraversalGroup(
+                    policy: OrderedTraversalPolicy(),
+                    child: Container(
+                      padding: EdgeInsets.all(isWide ? 28 : 20),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10121A).withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black,
+                            blurRadius: 60,
+                            spreadRadius: 8,
+                            offset: Offset(0, 24),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: AnimatedBuilder(
-                    animation: _entranceCtrl,
-                    builder: (context, _) {
-                      // Stage 2 (0.35 -> 1.0): Smoothly reveal movie details & cast right as cover turns forward
-                      final infoT = Curves.easeOutCubic.transform(
-                        ((_entranceCtrl.value - 0.35) / 0.65).clamp(0.0, 1.0),
-                      );
-                      final animatedDetails = Opacity(
-                        opacity: infoT,
-                        child: Transform.translate(
-                          offset: Offset(18.0 * (1.0 - infoT), 0),
-                          child: details,
-                        ),
-                      );
-
-                      return SingleChildScrollView(
+                      child: SingleChildScrollView(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1581,99 +1587,89 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
                                 children: [
                                   caseWidget,
                                   const SizedBox(width: 36),
-                                  animatedDetails,
+                                  details,
                                 ],
                               )
                             else ...[
                               Center(child: caseWidget),
                               const SizedBox(height: 18),
-                              animatedDetails,
+                              details,
                             ],
-                            if (actors.isNotEmpty)
-                              Opacity(
-                                opacity: infoT,
-                                child: Transform.translate(
-                                  offset: Offset(0, 12.0 * (1.0 - infoT)),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const SizedBox(height: 20),
-                                      Divider(height: 1, color: Colors.white.withValues(alpha: 0.10)),
-                                      const SizedBox(height: 14),
-                                      Text(
-                                        tr(ref, 'cast_label').toUpperCase(),
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 1.2,
-                                          color: Colors.white54,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 8,
-                                        children: [
-                                          for (final actor in actors)
-                                            Container(
-                                              padding: const EdgeInsets.fromLTRB(6, 5, 11, 5),
-                                              decoration: BoxDecoration(
-                                                color: Colors.white.withValues(alpha: 0.06),
-                                                borderRadius: BorderRadius.circular(20),
-                                                border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  CircleAvatar(
-                                                    radius: 11,
-                                                    backgroundColor:
-                                                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.28),
-                                                    child: Text(
-                                                      actor.name[0].toUpperCase(),
-                                                      style: const TextStyle(
-                                                        fontSize: 10,
-                                                        fontWeight: FontWeight.w800,
-                                                        color: Colors.white,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 7),
-                                                  Column(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    children: [
-                                                      Text(
-                                                        actor.name,
-                                                        style: const TextStyle(
-                                                          fontSize: 12,
-                                                          fontWeight: FontWeight.w700,
-                                                          color: Colors.white,
-                                                        ),
-                                                      ),
-                                                      if (actor.role != null && actor.role!.isNotEmpty)
-                                                        Text(
-                                                          actor.role!,
-                                                          style: const TextStyle(
-                                                            fontSize: 10,
-                                                            color: Colors.white54,
-                                                          ),
-                                                        ),
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
+                            if (actors.isNotEmpty) ...[
+                              const SizedBox(height: 20),
+                              Divider(height: 1, color: Colors.white.withValues(alpha: 0.10)),
+                              const SizedBox(height: 14),
+                              Text(
+                                tr(ref, 'cast_label').toUpperCase(),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.2,
+                                  color: Colors.white54,
                                 ),
                               ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  for (final actor in actors)
+                                    Container(
+                                      padding: const EdgeInsets.fromLTRB(6, 5, 11, 5),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(alpha: 0.06),
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          CircleAvatar(
+                                            radius: 11,
+                                            backgroundColor:
+                                                Theme.of(context).colorScheme.primary.withValues(alpha: 0.28),
+                                            child: Text(
+                                              actor.name[0].toUpperCase(),
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w800,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 7),
+                                          Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                actor.name,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                              if (actor.role != null && actor.role!.isNotEmpty)
+                                                Text(
+                                                  actor.role!,
+                                                  style: const TextStyle(
+                                                    fontSize: 10,
+                                                    color: Colors.white54,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -1691,11 +1687,13 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
 class _RotaryLetterDial extends StatefulWidget {
   const _RotaryLetterDial({
     required this.letters,
+    required this.allLabel,
     required this.selected,
     required this.onChanged,
   });
 
   final List<String> letters;
+  final String allLabel;
   final String selected;
   final ValueChanged<String> onChanged;
 
@@ -1837,7 +1835,8 @@ class _RotaryLetterDialState extends State<_RotaryLetterDial> {
                           builder: (context) {
                             final idx = selIdx + offset;
                             final inRange = idx >= 0 && idx < widget.letters.length;
-                            final label = inRange ? widget.letters[idx] : '';
+                            final rawLetter = inRange ? widget.letters[idx] : '';
+                            final label = rawLetter == 'ALL' ? widget.allLabel : rawLetter;
                             final isCenter = offset == 0;
                             final absOff = offset.abs();
                             final arcDy = absOff * absOff * 1.9;
@@ -1849,7 +1848,7 @@ class _RotaryLetterDialState extends State<_RotaryLetterDial> {
                             return Expanded(
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
-                                onTap: inRange ? () => widget.onChanged(label) : null,
+                                onTap: inRange ? () => widget.onChanged(rawLetter) : null,
                                 child: Transform.translate(
                                   offset: Offset(0, arcDy),
                                   child: Transform.scale(

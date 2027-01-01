@@ -37,7 +37,7 @@ class _FinoraIntroOverlayState extends State<FinoraIntroOverlay>
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1950),
+      duration: const Duration(milliseconds: 1450),
     )..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) {
           setState(() {
@@ -54,9 +54,9 @@ class _FinoraIntroOverlayState extends State<FinoraIntroOverlay>
       ),
     );
 
-    // Defer mounting heavy HomeScreen/network/image-decode tree by 420ms so
-    // the initial prism trace runs at locked 60/120fps with zero UI-thread jank.
-    _childMountTimer = Timer(const Duration(milliseconds: 420), () {
+    // Defer mounting heavy HomeScreen/network/image-decode tree until logo entrance
+    // has completed (950ms) so the intro animation runs at locked 60/120fps with zero stutter.
+    _childMountTimer = Timer(const Duration(milliseconds: 950), () {
       if (mounted && !_mountUnderlay) {
         setState(() => _mountUnderlay = true);
       }

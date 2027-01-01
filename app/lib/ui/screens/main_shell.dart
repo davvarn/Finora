@@ -44,11 +44,14 @@ class _MainShellState extends ConsumerState<MainShell> {
     });
   }
 
-  final FocusNode _topNavFallbackFocusNode = FocusNode(debugLabel: 'TopNavFallback');
+  late final List<FocusNode> _navPillNodes =
+      List.generate(4, (i) => FocusNode(debugLabel: 'TopNavPill_$i'));
 
   @override
   void dispose() {
-    _topNavFallbackFocusNode.dispose();
+    for (final n in _navPillNodes) {
+      n.dispose();
+    }
     _shortcutSub?.cancel();
     super.dispose();
   }
@@ -173,7 +176,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                       selectedIndex: _currentIndex,
                       onSelect: _onTabSelected,
                       onOpenSyncPlay: () => showSyncPlayDialog(context),
-                      primaryNavFocusNode: _topNavFallbackFocusNode,
+                      navPillNodes: _navPillNodes,
                     ),
                     // Screen Content
                     Expanded(
@@ -186,8 +189,10 @@ class _MainShellState extends ConsumerState<MainShell> {
                             if (cur != null && cur.focusInDirection(TraversalDirection.up)) {
                               return KeyEventResult.handled;
                             }
-                            if (_topNavFallbackFocusNode.canRequestFocus) {
-                              _topNavFallbackFocusNode.requestFocus();
+                            final targetIdx = _currentIndex <= 3 ? _currentIndex : 0;
+                            final targetNode = _navPillNodes[targetIdx];
+                            if (targetNode.canRequestFocus) {
+                              targetNode.requestFocus();
                               return KeyEventResult.handled;
                             }
                           }
@@ -433,13 +438,13 @@ class _NetflixTopNavBar extends ConsumerWidget {
     required this.selectedIndex,
     required this.onSelect,
     required this.onOpenSyncPlay,
-    this.primaryNavFocusNode,
+    required this.navPillNodes,
   });
 
   final int selectedIndex;
   final ValueChanged<int> onSelect;
   final VoidCallback onOpenSyncPlay;
-  final FocusNode? primaryNavFocusNode;
+  final List<FocusNode> navPillNodes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -498,7 +503,7 @@ class _NetflixTopNavBar extends ConsumerWidget {
 
           // 2. Navigation Category Pills: Hem, Serier, Filmer, Bibliotek
           _TopNavPill(
-            focusNode: (selectedIndex == 0 || selectedIndex > 3) ? primaryNavFocusNode : null,
+            focusNode: navPillNodes[0],
             label: tr(ref, 'nav_home'),
             selected: selectedIndex == 0,
             accent: accent,
@@ -506,7 +511,7 @@ class _NetflixTopNavBar extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
           _TopNavPill(
-            focusNode: selectedIndex == 1 ? primaryNavFocusNode : null,
+            focusNode: navPillNodes[1],
             label: tr(ref, 'nav_shows'),
             selected: selectedIndex == 1,
             accent: accent,
@@ -514,7 +519,7 @@ class _NetflixTopNavBar extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
           _TopNavPill(
-            focusNode: selectedIndex == 2 ? primaryNavFocusNode : null,
+            focusNode: navPillNodes[2],
             label: tr(ref, 'nav_movies'),
             selected: selectedIndex == 2,
             accent: accent,
@@ -522,7 +527,7 @@ class _NetflixTopNavBar extends ConsumerWidget {
           ),
           const SizedBox(width: 8),
           _TopNavPill(
-            focusNode: selectedIndex == 3 ? primaryNavFocusNode : null,
+            focusNode: navPillNodes[3],
             label: tr(ref, 'nav_libraries'),
             selected: selectedIndex == 3,
             accent: accent,

@@ -79,12 +79,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         children: [
           // -------------------------------- Top Category Tabs
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: Colors.white10)),
             ),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
               child: Row(
                 children: [
                   for (int i = 0; i < tabs.length; i++) ...[
@@ -138,7 +139,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 960),
                     child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                      padding: EdgeInsets.fromLTRB(
+                        MediaQuery.sizeOf(context).width < 600 ? 14 : 24,
+                        18,
+                        MediaQuery.sizeOf(context).width < 600 ? 14 : 24,
+                        MediaQuery.sizeOf(context).width < 600 ? 96 : 48,
+                      ),
                       children: [
                         if (_selectedTabIndex == 0) ..._buildAccountTab(context, ref, session),
                         if (_selectedTabIndex == 1) ..._buildAppearanceTab(context, ref, cfg, local, localNotifier, isAdmin),
