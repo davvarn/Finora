@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -546,6 +547,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
                 CustomScrollView(
                   key: const PageStorageKey('home_custom_scroll_view'),
                   controller: _scrollController,
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(800),
                   physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                   slivers: [
                     const SliverToBoxAdapter(child: SizedBox(height: 12)),
@@ -2202,10 +2204,12 @@ class _FinoraPillButtonState extends State<_FinoraPillButton> {
         return KeyEventResult.ignored;
       },
       child: AnimatedScale(
-        scale: _focused ? 1.08 : 1.0,
-        duration: const Duration(milliseconds: 140),
+        scale: _focused ? 1.06 : 1.0,
+        duration: const Duration(milliseconds: 85),
+        curve: Curves.easeOutQuad,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
+          duration: const Duration(milliseconds: 85),
+          curve: Curves.easeOutQuad,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             color: widget.isPrimary

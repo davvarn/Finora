@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -428,6 +429,7 @@ class _BookcaseLibraryViewState extends ConsumerState<BookcaseLibraryView> {
                                             child: ListView.builder(
                                               controller: _scrollCtrl,
                                               scrollDirection: Axis.horizontal,
+                                              scrollCacheExtent: const ScrollCacheExtent.pixels(600),
                                               clipBehavior: Clip.none,
                                               padding: const EdgeInsets.fromLTRB(32, 22, 32, 0),
                                               itemCount: entries.length,
@@ -856,7 +858,7 @@ class _Keepcase3DSlotState extends State<_Keepcase3DSlot> {
                 duration: const Duration(milliseconds: 280),
                 child: TweenAnimationBuilder<double>(
                   tween: Tween<double>(end: widget.isActive ? 1.0 : 0.0),
-                  duration: const Duration(milliseconds: 340),
+                  duration: const Duration(milliseconds: 220),
                   curve: Curves.easeOutCubic,
                   builder: (context, t, _) {
                     // Real-life shelf pull-out: spine slides forward toward you & lifts cleanly

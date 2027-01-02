@@ -61,12 +61,12 @@ class _AmbientBackdropLayerState extends ConsumerState<AmbientBackdropLayer> {
     final urls = <String>[];
     for (final item in items) {
       final u = preferPortrait
-          ? (client.posterUrl(item, width: 720) ??
-              client.backdropUrl(item, width: 1280) ??
-              client.thumbUrl(item))
-          : (client.backdropUrl(item, width: 1280) ??
-              client.thumbUrl(item) ??
-              client.posterUrl(item, width: 720));
+          ? (client.posterUrl(item, width: 320) ??
+              client.backdropUrl(item, width: 360) ??
+              client.thumbUrl(item, width: 360))
+          : (client.backdropUrl(item, width: 360) ??
+              client.thumbUrl(item, width: 360) ??
+              client.posterUrl(item, width: 320));
       if (u != null && u.isNotEmpty && !urls.contains(u)) {
         urls.add(u);
       }
@@ -88,8 +88,8 @@ class _AmbientBackdropLayerState extends ConsumerState<AmbientBackdropLayer> {
     String? currentUrl;
     if (activeHero != null) {
       currentUrl = isPortrait
-          ? (client.posterUrl(activeHero, width: 720) ?? client.backdropUrl(activeHero, width: 1280))
-          : (client.backdropUrl(activeHero, width: 1280) ?? client.posterUrl(activeHero, width: 720));
+          ? (client.posterUrl(activeHero, width: 320) ?? client.backdropUrl(activeHero, width: 360))
+          : (client.backdropUrl(activeHero, width: 360) ?? client.posterUrl(activeHero, width: 320));
     }
 
     if ((currentUrl == null || currentUrl.isEmpty) && homeData != null) {
@@ -104,9 +104,9 @@ class _AmbientBackdropLayerState extends ConsumerState<AmbientBackdropLayer> {
       child: IgnorePointer(
         child: RepaintBoundary(
           child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 1400),
-            switchInCurve: Curves.easeInOut,
-            switchOutCurve: Curves.easeInOut,
+            duration: const Duration(milliseconds: 650),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
             child: (currentUrl == null || currentUrl.isEmpty)
                 ? const SizedBox.shrink()
                 : Stack(

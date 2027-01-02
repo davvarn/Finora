@@ -63,7 +63,7 @@ class NetImage extends StatelessWidget {
     this.fallbackWidget,
     this.alignment = Alignment.center,
     this.transparentBackground = false,
-    this.memCacheWidth = 600,
+    this.memCacheWidth = 400,
     this.memCacheHeight,
   });
   final String? url;
@@ -94,22 +94,26 @@ class NetImage extends StatelessWidget {
               ));
     if (url == null || url!.isEmpty) return fallback;
 
+    final isSvg = url!.toLowerCase().contains('.svg');
+
     return CachedNetworkImage(
       imageUrl: url!,
       fit: fit,
       alignment: alignment,
       memCacheWidth: memCacheWidth,
       memCacheHeight: memCacheHeight,
-      fadeInDuration: const Duration(milliseconds: 150),
+      fadeInDuration: const Duration(milliseconds: 80),
       placeholder: (_, _) => transparentBackground ? const SizedBox.shrink() : Container(color: const Color(0xFF1A1A22)),
-      errorWidget: (_, _, _) => SvgPicture.network(
-        url!,
-        fit: fit,
-        alignment: alignment,
-        placeholderBuilder: (_) =>
-            transparentBackground ? const SizedBox.shrink() : Container(color: const Color(0xFF1A1A22)),
-        errorBuilder: (_, _, _) => fallback,
-      ),
+      errorWidget: (_, _, _) => isSvg
+          ? SvgPicture.network(
+              url!,
+              fit: fit,
+              alignment: alignment,
+              placeholderBuilder: (_) =>
+                  transparentBackground ? const SizedBox.shrink() : Container(color: const Color(0xFF1A1A22)),
+              errorBuilder: (_, _, _) => fallback,
+            )
+          : fallback,
     );
   }
 }

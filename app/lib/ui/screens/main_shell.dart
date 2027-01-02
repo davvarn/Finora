@@ -964,10 +964,12 @@ class _TopNavPillState extends State<_TopNavPill> {
         return KeyEventResult.ignored;
       },
       child: AnimatedScale(
-        scale: _focused ? 1.08 : 1.0,
-        duration: const Duration(milliseconds: 140),
+        scale: _focused ? 1.06 : 1.0,
+        duration: const Duration(milliseconds: 85),
+        curve: Curves.easeOutQuad,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
+          duration: const Duration(milliseconds: 85),
+          curve: Curves.easeOutQuad,
           decoration: BoxDecoration(
             color: pillColor,
             borderRadius: BorderRadius.circular(20),

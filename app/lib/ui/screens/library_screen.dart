@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/localization.dart';
@@ -359,6 +360,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               widget.personId == null;
           return CustomScrollView(
             controller: _scrollController,
+            scrollCacheExtent: const ScrollCacheExtent.pixels(800),
             slivers: [
               if (isLibrariesTab)
                 SliverToBoxAdapter(

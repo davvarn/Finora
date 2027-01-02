@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -141,25 +142,26 @@ class _FocusableCardState extends State<FocusableCard> {
         }
         return KeyEventResult.ignored;
       },
-      child: AnimatedScale(
-        scale: _focused ? widget.focusScale : 1,
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
-          decoration: BoxDecoration(
-            borderRadius: r,
-            border: Border.all(
-              color: _focused ? accent : Colors.transparent,
-              width: 2.5,
+      child: RepaintBoundary(
+        child: AnimatedScale(
+          scale: _focused ? widget.focusScale : 1,
+          duration: const Duration(milliseconds: 85),
+          curve: Curves.easeOutQuad,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 85),
+            curve: Curves.easeOutQuad,
+            decoration: BoxDecoration(
+              borderRadius: r,
+              border: Border.all(
+                color: _focused ? accent : Colors.transparent,
+                width: 2.5,
+              ),
+              boxShadow: _focused
+                  ? [
+                      BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 10),
+                    ]
+                  : const [],
             ),
-            boxShadow: _focused
-                ? [
-                    BoxShadow(color: accent.withValues(alpha: 0.5), blurRadius: 16, spreadRadius: 1),
-                  ]
-                : const [],
-          ),
           child: Material(
             color: Colors.transparent,
             borderRadius: r,
@@ -181,7 +183,8 @@ class _FocusableCardState extends State<FocusableCard> {
                   Scrollable.ensureVisible(
                     context,
                     alignment: 0.5,
-                    duration: const Duration(milliseconds: 200),
+                    duration: const Duration(milliseconds: 120),
+                    curve: Curves.easeOutCubic,
                     alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
                   );
                 } else {
@@ -193,6 +196,7 @@ class _FocusableCardState extends State<FocusableCard> {
               child: widget.child,
             ),
           ),
+        ),
         ),
       ),
     );
@@ -297,7 +301,7 @@ class LandscapeCard extends ConsumerWidget {
             child: AspectRatio(
               aspectRatio: 16 / 9,
               child: Stack(fit: StackFit.expand, children: [
-                NetImage(api.thumbUrl(item), fallbackText: title, memCacheWidth: 600),
+                NetImage(api.thumbUrl(item), fallbackText: title, memCacheWidth: 480),
                 if ((ud.playedPercentage ?? 0) > 0)
                   Positioned(left: 0, right: 0, bottom: 0, child: ProgressStrip(ud.playedPercentage! / 100)),
               ]),
@@ -412,6 +416,7 @@ class MediaRow extends ConsumerWidget {
             child: FocusTraversalGroup(
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
+                scrollCacheExtent: const ScrollCacheExtent.pixels(650),
                 clipBehavior: Clip.none,
                 padding: EdgeInsets.symmetric(horizontal: pad, vertical: 6),
                 itemCount: children.length,
