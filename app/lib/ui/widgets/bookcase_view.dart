@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/localization.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../navigation.dart';
 import '../screens/details_screen.dart' show itemProvider, quickPlay;
+import '../screens/person_screen.dart';
 import 'images.dart';
 
 /// Studio-grade Interactive 3D Collector's Bookcase View for Movies & Series.
@@ -1189,6 +1191,7 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
   late final AnimationController _entranceCtrl;
   late final AnimationController _ambientCtrl;
   final FocusNode _playBtnNode = FocusNode(debugLabel: 'BookcaseModalPlay');
+  final ScrollController _modalScrollCtrl = ScrollController();
 
   @override
   void initState() {
@@ -1210,15 +1213,39 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
 
   @override
   void dispose() {
+    _modalScrollCtrl.dispose();
     _playBtnNode.dispose();
     _entranceCtrl.dispose();
     _ambientCtrl.dispose();
     super.dispose();
   }
 
+  Future<void> _playTrailer(BaseItem fullItem) async {
+    final api = ref.read(apiProvider);
+    if (fullItem.localTrailerCount > 0) {
+      try {
+        final trailers = await api.localTrailers(fullItem.id);
+        if (trailers.isNotEmpty && mounted) {
+          widget.onClose();
+          await openPlayer(context, item: trailers.first);
+          return;
+        }
+      } catch (_) {}
+    }
+    if (fullItem.remoteTrailers.isNotEmpty) {
+      final url = fullItem.remoteTrailers.first;
+      final uri = Uri.tryParse(url);
+      if (uri != null) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final fullItem = ref.watch(itemProvider(widget.item.id)).value ?? widget.item;
+    final api = ref.watch(apiProvider);
+    final isSv = ref.watch(appLocaleProvider) == 'sv';
     final size = MediaQuery.sizeOf(context);
     final isWide = size.width > 740;
     final caseW = isWide ? 202.0 : 156.0;
@@ -1241,8 +1268,14 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
 
     final actors = fullItem.people
         .where((p) => p.type == 'Actor' && p.name.isNotEmpty)
-        .take(6)
+        .take(10)
         .toList();
+    final directors = fullItem.people
+        .where((p) => p.type == 'Director' && p.name.isNotEmpty)
+        .map((p) => p.name)
+        .toList();
+    final primarySource = fullItem.mediaSources.firstOrNull;
+    final hasTrailer = fullItem.localTrailerCount > 0 || fullItem.remoteTrailers.isNotEmpty;
 
     final caseWidget = GestureDetector(
       onTap: widget.onToggleFlip,
@@ -1305,49 +1338,115 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
                             alignment: Alignment.center,
                             transform: Matrix4.rotationY(math.pi),
                             child: Container(
-                              padding: const EdgeInsets.all(14),
+                              padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(6),
                                 gradient: const LinearGradient(
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
-                                  colors: [Color(0xFF161923), Color(0xFF0D0F15)],
+                                  colors: [Color(0xFF171B26), Color(0xFF0C0E14)],
                                 ),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
+                                    isSv ? 'SAMLARUTGÅVA · FAKTA' : 'COLLECTOR SPECS',
+                                    style: TextStyle(
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.4,
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
                                     fullItem.name.toUpperCase(),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w900,
-                                      fontSize: 13.5,
-                                      letterSpacing: 0.6,
+                                      fontSize: 12.5,
+                                      letterSpacing: 0.5,
                                     ),
                                   ),
-                                  const Divider(color: Colors.white12),
+                                  const Divider(color: Colors.white12, height: 14),
                                   Expanded(
                                     child: SingleChildScrollView(
-                                      child: Text(
-                                        fullItem.overview ?? '',
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: Colors.white70,
-                                          height: 1.48,
-                                        ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          if (directors.isNotEmpty)
+                                            _BackSpecRow(
+                                              label: isSv ? 'Regissör' : 'Director',
+                                              value: directors.take(2).join(', '),
+                                            ),
+                                          if (fullItem.studios.isNotEmpty)
+                                            _BackSpecRow(
+                                              label: isSv ? 'Studio' : 'Studio',
+                                              value: fullItem.studios.take(2).join(', '),
+                                            ),
+                                          if (fullItem.genres.isNotEmpty)
+                                            _BackSpecRow(
+                                              label: isSv ? 'Genre' : 'Genre',
+                                              value: fullItem.genres.take(3).join(' · '),
+                                            ),
+                                          if (fullItem.officialRating != null && fullItem.officialRating!.isNotEmpty)
+                                            _BackSpecRow(
+                                              label: isSv ? 'Åldersgräns' : 'Rated',
+                                              value: fullItem.officialRating!,
+                                            ),
+                                          if (fullItem.runtimeLabel != null)
+                                            _BackSpecRow(
+                                              label: isSv ? 'Speltid' : 'Runtime',
+                                              value: fullItem.runtimeLabel!,
+                                            ),
+                                          if (primarySource?.resolutionLabel != null)
+                                            _BackSpecRow(
+                                              label: 'Video',
+                                              value: primarySource!.resolutionLabel!,
+                                            ),
+                                          if (primarySource != null && primarySource.audioStreams.isNotEmpty)
+                                            _BackSpecRow(
+                                              label: isSv ? 'Ljudspår' : 'Audio',
+                                              value: '${primarySource.audioStreams.length}',
+                                            ),
+                                          if (primarySource != null && primarySource.subtitleStreams.isNotEmpty)
+                                            _BackSpecRow(
+                                              label: isSv ? 'Undertexter' : 'Subtitles',
+                                              value: '${primarySource.subtitleStreams.length}',
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   ),
-                                  const Divider(color: Colors.white12),
-                                  Text(
-                                    [
-                                      if (fullItem.productionYear != null) '${fullItem.productionYear}',
-                                      if (fullItem.runtimeLabel != null) fullItem.runtimeLabel!,
-                                      if (fullItem.genres.isNotEmpty) fullItem.genres.take(2).join(' · '),
-                                    ].join('  ·  '),
-                                    style: const TextStyle(fontSize: 10.5, color: Colors.white54),
+                                  const Divider(color: Colors.white12, height: 12),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      if (fullItem.communityRating != null)
+                                        Text(
+                                          '★ ${fullItem.communityRating!.toStringAsFixed(1)}',
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFFFFC83D),
+                                          ),
+                                        ),
+                                      if (fullItem.criticRating != null)
+                                        Text(
+                                          '🍅 ${fullItem.criticRating!.round()}%',
+                                          style: const TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white70,
+                                          ),
+                                        ),
+                                      Text(
+                                        '${fullItem.productionYear ?? ''}',
+                                        style: const TextStyle(fontSize: 10, color: Colors.white54),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -1453,6 +1552,39 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
           crossAxisAlignment: WrapCrossAlignment.center,
           alignment: isWide ? WrapAlignment.start : WrapAlignment.center,
           children: [
+            if (fullItem.communityRating != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.amber.withValues(alpha: 0.45)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.star_rounded, size: 14, color: Color(0xFFFFC83D)),
+                    const SizedBox(width: 3),
+                    Text(
+                      fullItem.communityRating!.toStringAsFixed(1),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            if (fullItem.criticRating != null)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+                ),
+                child: Text(
+                  '🍅 ${fullItem.criticRating!.round()}%',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
+                ),
+              ),
             Text(
               [
                 if (fullItem.productionYear != null) '${fullItem.productionYear}',
@@ -1522,6 +1654,12 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
               icon: const Icon(Icons.flip_rounded, size: 18),
               label: Text(tr(ref, 'flip_case')),
             ),
+            if (hasTrailer)
+              OutlinedButton.icon(
+                onPressed: () => _playTrailer(fullItem),
+                icon: const Icon(Icons.movie_filter_outlined, size: 18),
+                label: Text(tr(ref, 'trailer')),
+              ),
             OutlinedButton.icon(
               onPressed: widget.onOpenFullDetails,
               icon: const Icon(Icons.info_outline_rounded, size: 18),
@@ -1578,6 +1716,7 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
                         ],
                       ),
                       child: SingleChildScrollView(
+                        controller: _modalScrollCtrl,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1612,58 +1751,33 @@ class _BroughtForwardCaseModalState extends ConsumerState<_BroughtForwardCaseMod
                               ),
                               const SizedBox(height: 10),
                               Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
+                                spacing: 10,
+                                runSpacing: 10,
                                 children: [
                                   for (final actor in actors)
-                                    Container(
-                                      padding: const EdgeInsets.fromLTRB(6, 5, 11, 5),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(alpha: 0.06),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          CircleAvatar(
-                                            radius: 11,
-                                            backgroundColor:
-                                                Theme.of(context).colorScheme.primary.withValues(alpha: 0.28),
-                                            child: Text(
-                                              actor.name[0].toUpperCase(),
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w800,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 7),
-                                          Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                actor.name,
-                                                style: const TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: Colors.white,
-                                                ),
-                                              ),
-                                              if (actor.role != null && actor.role!.isNotEmpty)
-                                                Text(
-                                                  actor.role!,
-                                                  style: const TextStyle(
-                                                    fontSize: 10,
-                                                    color: Colors.white54,
+                                    _BookcaseActorChip(
+                                      actor: actor,
+                                      photoUrl: (actor.id.isNotEmpty && actor.primaryImageTag != null)
+                                          ? api.imageUrl(
+                                              actor.id,
+                                              'Primary',
+                                              tag: actor.primaryImageTag,
+                                              maxWidth: 160,
+                                            )
+                                          : null,
+                                      onTap: actor.id.isEmpty
+                                          ? null
+                                          : () {
+                                              widget.onClose();
+                                              Navigator.of(context).push(
+                                                MaterialPageRoute(
+                                                  builder: (_) => PersonScreen(
+                                                    personId: actor.id,
+                                                    personName: actor.name,
                                                   ),
                                                 ),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
+                                              );
+                                            },
                                     ),
                                 ],
                               ),
@@ -1957,4 +2071,162 @@ class _RotaryDialArcPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _RotaryDialArcPainter oldDelegate) =>
       oldDelegate.accent != accent || oldDelegate.focused != focused;
+}
+
+class _BackSpecRow extends StatelessWidget {
+  const _BackSpecRow({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: const TextStyle(
+              fontSize: 8,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.0,
+              color: Colors.white38,
+            ),
+          ),
+          const SizedBox(height: 1),
+          Text(
+            value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: Colors.white70,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BookcaseActorChip extends StatefulWidget {
+  const _BookcaseActorChip({
+    required this.actor,
+    required this.photoUrl,
+    this.onTap,
+  });
+
+  final Person actor;
+  final String? photoUrl;
+  final VoidCallback? onTap;
+
+  @override
+  State<_BookcaseActorChip> createState() => _BookcaseActorChipState();
+}
+
+class _BookcaseActorChipState extends State<_BookcaseActorChip> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return Focus(
+      onFocusChange: (f) {
+        if (mounted && _focused != f) setState(() => _focused = f);
+        if (f) {
+          Scrollable.ensureVisible(
+            context,
+            alignment: 0.6,
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+          );
+        }
+      },
+      onKeyEvent: (_, event) {
+        if (event is KeyDownEvent &&
+            (event.logicalKey == LogicalKeyboardKey.select ||
+                event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
+          widget.onTap?.call();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 85),
+          padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
+          decoration: BoxDecoration(
+            color: _focused ? accent.withValues(alpha: 0.28) : Colors.white.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: _focused ? Colors.white : Colors.white.withValues(alpha: 0.11),
+              width: 1.5,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipOval(
+                child: SizedBox(
+                  width: 30,
+                  height: 30,
+                  child: widget.photoUrl != null
+                      ? NetImage(
+                          widget.photoUrl,
+                          memCacheWidth: 120,
+                          fit: BoxFit.cover,
+                          fallbackWidget: _initialsAvatar(accent),
+                        )
+                      : _initialsAvatar(accent),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    widget.actor.name,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  if (widget.actor.role != null && widget.actor.role!.isNotEmpty)
+                    Text(
+                      widget.actor.role!,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: Colors.white60,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _initialsAvatar(Color accent) {
+    return Container(
+      color: accent.withValues(alpha: 0.30),
+      alignment: Alignment.center,
+      child: Text(
+        widget.actor.name.isNotEmpty ? widget.actor.name[0].toUpperCase() : '?',
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
+        ),
+      ),
+    );
+  }
 }

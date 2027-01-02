@@ -536,6 +536,7 @@ const Map<String, Map<String, String>> appTranslations = {
     'video_fit_cover': 'Zoom to Fill Screen',
     'video_fit_fill': 'Stretch',
     'chapters': 'Chapters',
+    'chapter_prefix': 'Chapter',
     'screen_lock': 'Lock Touch Controls',
     'tap_to_unlock': 'Controls Locked · Tap to Unlock',
     'speed_boost_2x': '2.0x Speed',
@@ -988,6 +989,7 @@ const Map<String, Map<String, String>> appTranslations = {
     'video_fit_cover': 'Fyll hela skärmen (Beskär)',
     'video_fit_fill': 'Sträck ut',
     'chapters': 'Kapitel',
+    'chapter_prefix': 'Kapitel',
     'screen_lock': 'Skärmlås',
     'tap_to_unlock': 'Skärmen är låst · Tryck för att låsa upp',
     'speed_boost_2x': '2.0x Hastighet',
@@ -1096,6 +1098,8 @@ const Map<String, Map<String, String>> appTranslations = {
     'ends_at': 'Termina a las',
     'settings_theme_songs': 'Reproducir canciones temáticas de series',
     'settings_theme_songs_desc': 'Reproducir música temática en segundo plano (estilo Plex)',
+    'chapters': 'Capítulos',
+    'chapter_prefix': 'Capítulo',
   },
 
   // German (Deutsch)
@@ -1162,6 +1166,8 @@ const Map<String, Map<String, String>> appTranslations = {
     'ends_at': 'Endet um',
     'settings_theme_songs': 'Titelmusik für Serien abspielen',
     'settings_theme_songs_desc': 'Titelmusik automatisch im Hintergrund abspielen (Plex-Stil)',
+    'chapters': 'Kapitel',
+    'chapter_prefix': 'Kapitel',
   },
 
   // French (Français)
@@ -1228,6 +1234,8 @@ const Map<String, Map<String, String>> appTranslations = {
     'ends_at': 'Fin à',
     'settings_theme_songs': 'Lire les thèmes musicaux des séries',
     'settings_theme_songs_desc': 'Lire automatiquement la musique de fond pour les séries (style Plex)',
+    'chapters': 'Chapitres',
+    'chapter_prefix': 'Chapitre',
   },
 };
 

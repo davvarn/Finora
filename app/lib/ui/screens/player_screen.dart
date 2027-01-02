@@ -63,6 +63,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
   final _forwardFocusNode = FocusNode(debugLabel: 'ForwardButton');
   final _backFocusNode = FocusNode(debugLabel: 'BackButton');
   final _syncPlayFocusNode = FocusNode(debugLabel: 'SyncPlayButton');
+  final _chaptersFocusNode = FocusNode(debugLabel: 'ChaptersButton');
   final _subtitleFocusNode = FocusNode(debugLabel: 'SubtitleButton');
   final _nextEpFocusNode = FocusNode(debugLabel: 'NextEpButton');
   final _skipIntroFocusNode = FocusNode(debugLabel: 'SkipIntroButton');
@@ -877,6 +878,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         node == _rewindFocusNode ||
         node == _forwardFocusNode ||
         node == _syncPlayFocusNode ||
+        node == _chaptersFocusNode ||
         node == _subtitleFocusNode ||
         node == _nextEpFocusNode ||
         node == _skipIntroFocusNode ||
@@ -1248,6 +1250,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             _playPauseFocusNode.hasFocus ||
             _forwardFocusNode.hasFocus ||
             _nextEpFocusNode.hasFocus ||
+            _chaptersFocusNode.hasFocus ||
             _subtitleFocusNode.hasFocus ||
             _syncPlayFocusNode.hasFocus ||
             _settingsFocusNode.hasFocus) {
@@ -1262,6 +1265,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             _playPauseFocusNode.hasFocus ||
             _forwardFocusNode.hasFocus ||
             _nextEpFocusNode.hasFocus ||
+            _chaptersFocusNode.hasFocus ||
             _subtitleFocusNode.hasFocus ||
             _syncPlayFocusNode.hasFocus ||
             _settingsFocusNode.hasFocus) {
@@ -1282,12 +1286,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
         if (_forwardFocusNode.hasFocus) {
           if (_nextEpisode != null) {
             _nextEpFocusNode.requestFocus();
+          } else if (_current.chapters.isNotEmpty) {
+            _chaptersFocusNode.requestFocus();
           } else {
             _subtitleFocusNode.requestFocus();
           }
           return KeyEventResult.handled;
         }
         if (_nextEpFocusNode.hasFocus) {
+          if (_current.chapters.isNotEmpty) {
+            _chaptersFocusNode.requestFocus();
+          } else {
+            _subtitleFocusNode.requestFocus();
+          }
+          return KeyEventResult.handled;
+        }
+        if (_chaptersFocusNode.hasFocus) {
           _subtitleFocusNode.requestFocus();
           return KeyEventResult.handled;
         }
@@ -1319,6 +1333,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
           return KeyEventResult.handled;
         }
         if (_subtitleFocusNode.hasFocus) {
+          if (_current.chapters.isNotEmpty) {
+            _chaptersFocusNode.requestFocus();
+          } else if (_nextEpisode != null) {
+            _nextEpFocusNode.requestFocus();
+          } else {
+            _forwardFocusNode.requestFocus();
+          }
+          return KeyEventResult.handled;
+        }
+        if (_chaptersFocusNode.hasFocus) {
           if (_nextEpisode != null) {
             _nextEpFocusNode.requestFocus();
           } else {
@@ -1471,30 +1495,45 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     }
   }
 
+  String _localizedChapterName(ChapterInfo ch) {
+    final prefix = tr(ref, 'chapter_prefix');
+    final raw = ch.name.trim();
+    if (raw.isEmpty) return '$prefix ${ch.index + 1}';
+    final m = RegExp(r'^chapter\s+(\d+)$', caseSensitive: false).firstMatch(raw);
+    if (m != null) {
+      return '$prefix ${m.group(1)}';
+    }
+    return raw;
+  }
+
   Future<void> _openChaptersSheet() async {
     if (_current.chapters.isEmpty) return;
-    String fmtCh(Duration d) {
-      final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
-      final mm = m.toString().padLeft(2, '0'), ss = s.toString().padLeft(2, '0');
-      return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
-    }
-
-    final currentCh = _findChapter(_pos);
-    final chosenIdx = await showOptionSheet<int>(
-      context,
-      title: tr(ref, 'chapters'),
-      selected: currentCh?.index ?? 0,
-      options: [
-        for (final ch in _current.chapters)
-          (
-            ch.index,
-            ch.name.isNotEmpty ? ch.name : '${tr(ref, 'chapters')} ${ch.index + 1}',
-            fmtCh(ch.startPosition),
-          ),
-      ],
-    );
-    if (chosenIdx != null && chosenIdx >= 0 && chosenIdx < _current.chapters.length) {
-      _performSeek(_current.chapters[chosenIdx].startPosition);
+    _isSheetOpen = true;
+    _hideTimer?.cancel();
+    try {
+      final currentCh = _findChapter(_pos);
+      final client = ref.read(clientProvider);
+      final chosenIdx = await showDialog<int>(
+        context: context,
+        barrierColor: Colors.black.withValues(alpha: 0.78),
+        builder: (ctx) => _ChaptersGridDialog(
+          title: tr(ref, 'chapters'),
+          chapters: _current.chapters,
+          currentIndex: currentCh?.index ?? 0,
+          itemId: _current.id,
+          client: client,
+          nameResolver: _localizedChapterName,
+        ),
+      );
+      if (chosenIdx != null && chosenIdx >= 0 && chosenIdx < _current.chapters.length) {
+        _performSeek(_current.chapters[chosenIdx].startPosition);
+      }
+    } finally {
+      _isSheetOpen = false;
+      _scheduleHide();
+      if (mounted && _controlsVisible) {
+        _chaptersFocusNode.requestFocus();
+      }
     }
   }
 
@@ -1807,6 +1846,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     _forwardFocusNode.dispose();
     _backFocusNode.dispose();
     _syncPlayFocusNode.dispose();
+    _chaptersFocusNode.dispose();
     _subtitleFocusNode.dispose();
     _nextEpFocusNode.dispose();
     _skipIntroFocusNode.dispose();
@@ -2621,10 +2661,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                                       fontFeatures: [FontFeature.tabularFigures()],
                                                     ),
                                                   ),
-                                                  if (ch != null && ch.name.isNotEmpty) ...[
+                                                  if (ch != null) ...[
                                                     const SizedBox(height: 2),
                                                     Text(
-                                                      ch.name,
+                                                      _localizedChapterName(ch),
                                                       maxLines: 1,
                                                       overflow: TextOverflow.ellipsis,
                                                       style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Colors.white70),
@@ -2816,6 +2856,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         // Right group: Media utilities
                         if (item.chapters.isNotEmpty) ...[
                           _TvPlayerPillButton(
+                            focusNode: _chaptersFocusNode,
                             icon: Icons.bookmarks_outlined,
                             label: compact ? '' : tr(ref, 'chapters'),
                             onPressed: _openChaptersSheet,
@@ -3397,6 +3438,268 @@ class _ChapterTicksPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ChapterTicksPainter oldDelegate) =>
       oldDelegate.totalMs != totalMs || oldDelegate.chapters != chapters;
+}
+
+class _ChaptersGridDialog extends StatelessWidget {
+  const _ChaptersGridDialog({
+    required this.title,
+    required this.chapters,
+    required this.currentIndex,
+    required this.itemId,
+    required this.client,
+    required this.nameResolver,
+  });
+
+  final String title;
+  final List<ChapterInfo> chapters;
+  final int currentIndex;
+  final String itemId;
+  final JellyfinClient? client;
+  final String Function(ChapterInfo) nameResolver;
+
+  String _fmt(Duration d) {
+    final h = d.inHours, m = d.inMinutes % 60, s = d.inSeconds % 60;
+    final mm = m.toString().padLeft(2, '0'), ss = s.toString().padLeft(2, '0');
+    return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final cols = size.width >= 760 ? 4 : (size.width >= 520 ? 3 : 2);
+    final accent = Theme.of(context).colorScheme.primary;
+
+    return FocusScope(
+      autofocus: true,
+      child: Dialog(
+        backgroundColor: const Color(0xFF12131C),
+        insetPadding: EdgeInsets.symmetric(
+          horizontal: size.width < 600 ? 14 : 36,
+          vertical: size.width < 600 ? 18 : 28,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 960,
+            maxHeight: (size.height - 80).clamp(320.0, 620.0),
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(size.width < 600 ? 16 : 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.bookmarks_rounded, color: accent, size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '$title (${chapters.length})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Divider(height: 1, color: Colors.white12),
+                const SizedBox(height: 14),
+                Expanded(
+                  child: GridView.builder(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: cols,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      childAspectRatio: 16 / 11.2,
+                    ),
+                    itemCount: chapters.length,
+                    itemBuilder: (ctx, i) {
+                      final ch = chapters[i];
+                      final isCurrent = ch.index == currentIndex;
+                      final thumbUrl = (client != null && ch.imageTag != null && ch.imageTag!.isNotEmpty)
+                          ? client!.chapterImageUrl(itemId, ch.index, tag: ch.imageTag, maxWidth: 360)
+                          : null;
+                      return _ChapterGridCard(
+                        index: ch.index,
+                        label: nameResolver(ch),
+                        timestamp: _fmt(ch.startPosition),
+                        thumbUrl: thumbUrl,
+                        isCurrent: isCurrent,
+                        autofocus: isCurrent || (i == 0 && currentIndex < 0),
+                        accent: accent,
+                        onSelect: () => Navigator.of(context).pop(i),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChapterGridCard extends StatefulWidget {
+  const _ChapterGridCard({
+    required this.index,
+    required this.label,
+    required this.timestamp,
+    required this.thumbUrl,
+    required this.isCurrent,
+    required this.autofocus,
+    required this.accent,
+    required this.onSelect,
+  });
+
+  final int index;
+  final String label;
+  final String timestamp;
+  final String? thumbUrl;
+  final bool isCurrent;
+  final bool autofocus;
+  final Color accent;
+  final VoidCallback onSelect;
+
+  @override
+  State<_ChapterGridCard> createState() => _ChapterGridCardState();
+}
+
+class _ChapterGridCardState extends State<_ChapterGridCard> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Focus(
+      autofocus: widget.autofocus,
+      onFocusChange: (f) {
+        if (mounted && _focused != f) setState(() => _focused = f);
+      },
+      onKeyEvent: (_, event) {
+        if (event is KeyDownEvent &&
+            (event.logicalKey == LogicalKeyboardKey.select ||
+                event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+                event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
+          widget.onSelect();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: GestureDetector(
+        onTap: widget.onSelect,
+        child: AnimatedScale(
+          scale: _focused ? 1.04 : 1.0,
+          duration: const Duration(milliseconds: 85),
+          curve: Curves.easeOutQuad,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 85),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1A1C28),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: _focused
+                    ? Colors.white
+                    : (widget.isCurrent ? widget.accent : Colors.white.withValues(alpha: 0.10)),
+                width: 2.0,
+              ),
+              boxShadow: _focused
+                  ? [BoxShadow(color: widget.accent.withValues(alpha: 0.5), blurRadius: 12)]
+                  : const [],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                widget.accent.withValues(alpha: 0.16),
+                                const Color(0xFF141622),
+                              ],
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              '${widget.index + 1}',
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.white.withValues(alpha: 0.18),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (widget.thumbUrl != null)
+                          Image.network(
+                            widget.thumbUrl!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          ),
+                        Positioned(
+                          right: 6,
+                          bottom: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.78),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              widget.timestamp,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    color: _focused
+                        ? widget.accent.withValues(alpha: 0.28)
+                        : const Color(0xFF141620),
+                    child: Text(
+                      widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: _focused || widget.isCurrent ? FontWeight.w800 : FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 
